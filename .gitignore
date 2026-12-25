@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+AppPackages/
+*.log
+*.user
+*.pfx
+crash.txt
+xbox-login.txt
+assets/*
+!assets/images/
+assets/images/*
+!assets/images/gen/
+CLEANUP.bat

@@ -3,12 +3,21 @@
 A port of Friday Night Funkin' week 6 (February 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
 Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninjamuffin99.
 
+![Title screen](gitimages/TItleScreen.png)
+
+<p>
+  <img src="gitimages/MainMenu.png" alt="Main menu" width="49%">
+  <img src="gitimages/StoryMode.png" alt="Story mode" width="49%">
+</p>
+
 ### Changes
 
 There is some subtle QOL changes that weren't in the original build listed below so you can see whats different: 
 - Slightly higher hit window
 - Auto song pause if gamepad is disconnected
 - Opponent icons in Freeplay menu (backported, this was added in April 2021)
+
+![Freeplay with opponent icons](gitimages/Freeplay.png)
 
 The chart editor and logging in to Newgrounds are not included in this port.
 

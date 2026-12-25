@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+         IgnorableNamespaces="uap mp">
+  <Identity Name="FunkinXbox" Publisher="CN=FNF" Version="1.0.8.0" />
+  <mp:PhoneIdentity PhoneProductId="3f9b6d1e-8a42-4c57-b1d0-5e7a2c9f4b18" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+  <Properties>
+    <DisplayName>Friday Night Funkin'</DisplayName>
+    <PublisherDisplayName>FNF</PublisherDisplayName>
+    <Logo>Logos\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="FNF.Program">
+      <uap:VisualElements DisplayName="Friday Night Funkin'" Description="Friday Night Funkin'"
+          BackgroundColor="#000000" Square150x150Logo="Logos\Square150x150Logo.png" Square44x44Logo="Logos\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Logos\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Logos\SplashScreen.png" BackgroundColor="#000000" />
+        <uap:InitialRotationPreference><uap:Rotation Preference="landscape" /></uap:InitialRotationPreference>
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+</Package>

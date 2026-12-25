@@ -1,14 +1,26 @@
+<div align="center">
+
 # FridayNightFunkin-UWP
+
+![Xbox One](https://img.shields.io/badge/Xbox%20One-107C10?logo=xbox&logoColor=white)
+![Xbox Series X|S](https://img.shields.io/badge/Xbox%20Series%20X%7CS-107C10?logo=xbox&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
+![Stars](https://img.shields.io/github/stars/asteroidlordfr/FridayNightFunkin-UWP?style=flat&color=yellow)
 
 A port of Friday Night Funkin' week 6 (February 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
 Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninjamuffin99.
 
 ![Title screen](gitimages/TItleScreen.png)
 
+</div>
+
+
 <p>
   <img src="gitimages/MainMenu.png" alt="Main menu" width="49%">
   <img src="gitimages/StoryMode.png" alt="Story mode" width="49%">
 </p>
+
+---
 
 ### Changes
 

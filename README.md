@@ -1,2 +1,63 @@
 # FridayNightFunkin-UWP
-A port of Friday Night Funkin' week 6 (February 2021) to Xbox UWP. Tested on a Xbox One S
+
+A port of Friday Night Funkin' week 6 (February 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
+Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninjamuffin99.
+
+### Changes
+
+There is some subtle QOL changes that weren't in the original build listed below so you can see whats different: 
+- Slightly higher hit window
+- Auto song pause if gamepad is disconnected
+- Opponent icons in Freeplay menu (backported, this was added in April 2021)
+
+The chart editor and logging in to Newgrounds are not included in this port.
+
+## Disclaimer
+This project is AI-assisted, meaning AI was used to assist the code and some is human written.
+This is due to there only being one developer, and I am new to making ports and Xbox stuff in general, so this is all new to me.
+
+
+## Controls
+
+| Action | Button |
+| --- | --- |
+| Hit notes | Dpad, left joystick or A/B/X/Y |
+| Menus | Dpad or left joystick |
+| Select | A |
+| Back | B |
+| Pause | Menu |
+
+## Building
+
+You need:
+
+- An Xbox with developer mode enabled
+- Windows 10/11
+- Visual Studio, the UWP workload, and v10.0.26100 of the Windows 11 SDK
+- FNF assets which are not included in this project
+
+Steps:
+
+1. Download the assets from [FunkinCrew/funkin.assets](https://github.com/FunkinCrew/funkin.assets) at commit `17d69edf61d8f5148a34784d1384f92c9f274dea` as a zip
+2. Put `funkin.assets-17d69edf61d8f5148a34784d1384f92c9f274dea.zip` in your Downloads folder but **do not** rename or unzip it
+3. Run `BUILD.bat`, it unpacks the assets and builds the game for you.
+
+## Installation
+
+After you have a compiled version of the project, follow the steps below:
+- Boot your Xbox in Developer Mode and open the Xbox Device Portal IP in your browser that can be found in your Dev Home
+- On the Xbox Device Portal, go to "Home" and under "My games & apps" press the ``Add`` button, select the compiled ``.msix.`` on the first page and press next.
+- On the Dependencies page, add the appx files in ``\Dependencies\x64`` in your build, press Deploy and start playing!
+
+**Make sure in your Xbox Dev Home you set the game type from "App" to "Game" to ensure that it shows up in your games, and so the game can get more memory to prevent crashes and jittering.**
+
+We don't share a pre-compiled `.msix` because it would contain FNF music and art. The [asset license](https://github.com/FunkinCrew/funkin.assets/blob/main/LICENSE.md) says that content "may not be publicly distributed for free or for profit" by anyone but the copyright owner. In other words, you need to download the assets yourself and build the game using the steps provided in this ``README.md``.
+
+## Credits
+
+**Friday Night Funkin'** is made by ninjamuffin99, Evilsk8r, PhantomArcade3K, Kawaisprite and more developers. This project has no affiliation with The Funkin Crew, and is fully a fan made project to allow players to play on Xbox.
+You can play and support the original game on [itch.io](https://ninja-muffin24.itch.io/funkin).
+
+Built with [MonoGame](https://monogame.net), [NVorbis](https://github.com/NVorbis/NVorbis) and [Json.NET](https://www.newtonsoft.com/json).
+
+All music, art and characters belong to their original creators.

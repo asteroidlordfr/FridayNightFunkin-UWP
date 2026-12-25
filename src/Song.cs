@@ -67,31 +67,55 @@ namespace FNF
         }
     }
 
-    public static class Highscore
+    public static class Save
     {
-        private static Dictionary<string, int> scores = new Dictionary<string, int>();
+        public static Dictionary<string, int> Scores = new Dictionary<string, int>();
 
         public static void Load()
         {
             try
             {
                 string text = Platform.I.LoadSave();
-                if (!string.IsNullOrEmpty(text)) scores = JObject.Parse(text)["scores"].ToObject<Dictionary<string, int>>();
+                if (string.IsNullOrEmpty(text)) return;
+                var j = JObject.Parse(text);
+                Scores = j["scores"].ToObject<Dictionary<string, int>>();
+                var o = j["options"];
+                if (o == null) return;
+                Options.Downscroll = (bool?)o["downscroll"] ?? Options.Downscroll;
+                Options.GhostTapping = (bool?)o["ghostTapping"] ?? Options.GhostTapping;
+                Options.Haptics = (bool?)o["haptics"] ?? Options.Haptics;
             }
             catch (System.Exception e) { Platform.I.Log("Save not read: " + e.Message); }
         }
 
+        public static void Write()
+        {
+            Platform.I.WriteSave(new JObject
+            {
+                ["scores"] = JObject.FromObject(Scores),
+                ["options"] = new JObject
+                {
+                    ["downscroll"] = Options.Downscroll,
+                    ["ghostTapping"] = Options.GhostTapping,
+                    ["haptics"] = Options.Haptics
+                }
+            }.ToString());
+        }
+    }
+
+    public static class Highscore
+    {
         public static int Get(string name, int difficulty)
         {
             int v;
-            return scores.TryGetValue(Song.WithDifficulty(name.ToLowerInvariant(), difficulty), out v) ? v : 0;
+            return FNF.Save.Scores.TryGetValue(Song.WithDifficulty(name.ToLowerInvariant(), difficulty), out v) ? v : 0;
         }
 
         public static void Save(string name, int score, int difficulty)
         {
             if (score <= Get(name, difficulty)) return;
-            scores[Song.WithDifficulty(name.ToLowerInvariant(), difficulty)] = score;
-            Platform.I.WriteSave(new JObject { ["scores"] = JObject.FromObject(scores) }.ToString());
+            FNF.Save.Scores[Song.WithDifficulty(name.ToLowerInvariant(), difficulty)] = score;
+            FNF.Save.Write();
         }
     }
 }

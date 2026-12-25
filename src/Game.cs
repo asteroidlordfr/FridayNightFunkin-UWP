@@ -181,7 +181,7 @@ namespace FNF
 
         public static void Start(State first)
         {
-            Highscore.Load();
+            Save.Load();
             Assets.PreloadSounds();
             next = first; wipe = 1;
             BeginLoading();
@@ -224,7 +224,7 @@ namespace FNF
             Music.Update(dt);
             if (phase == 1)
             {
-                wipe = Math.Min(1, wipe + dt / 0.7f);
+                wipe = Math.Min(1, wipe + dt / 0.6f);
                 Current.Update(dt);
                 if (wipe >= 1) BeginLoading();
             }
@@ -244,7 +244,7 @@ namespace FNF
             }
             else
             {
-                if (phase == 3 && (wipe -= dt / 0.7f) <= 0) { wipe = 0; phase = 0; }
+                if (phase == 3 && (wipe -= dt / 0.6f) <= 0) { wipe = 0; phase = 0; }
                 Current.Update(dt);
             }
         }
@@ -258,16 +258,12 @@ namespace FNF
 
         private static void DrawWipe()
         {
-            var t = Assets.Image("gen/diamond");
-            const int tile = 40;
-            for (int y = 0; y <= Height / tile; y++)
+            const float soft = 280, strip = 4;
+            float edge = (phase == 1 ? wipe : 1 - wipe) * (Height + soft);
+            for (float y = 0; y < Height; y += strip)
             {
-                float row = phase == 1 ? y * tile / (float)Height : 1 - y * tile / (float)Height;
-                float size = Math.Max(0, Math.Min(1, wipe * 2 - row)) * tile * 2.1f;
-                if (size <= 0) continue;
-                for (int x = 0; x <= Width / tile; x++)
-                    Platform.I.Draw(t.Handle, x * tile - size / 2, y * tile - size / 2, size / t.Width, size / t.Height,
-                                    0, 0, t.Width, t.Height, false, 0, 0, 0, 1, true);
+                float covered = Math.Max(0, Math.Min(1, (edge - y) / soft));
+                Util.Rect(0, y, Width, strip, 0, phase == 1 ? covered : 1 - covered);
             }
         }
     }

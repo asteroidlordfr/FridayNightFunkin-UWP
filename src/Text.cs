@@ -72,7 +72,7 @@ namespace FNF
                     if (!font.Glyphs.TryGetValue(c, out q)) continue;
                     if (q.W > 0)
                         Platform.I.Draw(font.Tex.Handle, (x + q.OffX * k - Game.Width / 2f) * z + Game.Width / 2f, (y + q.OffY * k - Game.Height / 2f) * z + Game.Height / 2f,
-                                        k * z, k * z, q.X, q.Y, q.W, q.H, false, r, g, b, Alpha, true);
+                                        k * z, k * z, q.X, q.Y, q.W, q.H, false, false, r, g, b, Alpha, true);
                     x += q.Advance * k;
                 }
                 y += font.Line * k;

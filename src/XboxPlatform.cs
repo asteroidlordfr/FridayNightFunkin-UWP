@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
 
@@ -13,7 +14,7 @@ namespace FNF
         private readonly GraphicsDevice device;
         private readonly SpriteBatch batch;
         private bool open, smoothNow;
-        private float scale, left, top;
+        private float scale, left, top, rumble, rumbleStrength;
 
         public XboxPlatform(GraphicsDevice device)
         {
@@ -72,7 +73,7 @@ namespace FNF
         public void EndFrame() { if (open) batch.End(); open = false; }
 
         public override void Draw(object texture, float x, float y, float scaleX, float scaleY, int sx, int sy, int sw, int sh,
-                                  bool flipX, float r, float g, float b, float a, bool smooth)
+                                  bool flipX, bool flipY, float r, float g, float b, float a, bool smooth)
         {
             if (open && smooth != smoothNow) EndFrame();
             if (!open)
@@ -81,7 +82,7 @@ namespace FNF
                 open = true; smoothNow = smooth;
             }
             batch.Draw((Texture2D)texture, new Vector2(left + x * scale, top + y * scale), new Rectangle(sx, sy, sw, sh), new Color(r, g, b, a),
-                       0f, Vector2.Zero, new Vector2(scaleX * scale, scaleY * scale), flipX ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
+                       0f, Vector2.Zero, new Vector2(scaleX * scale, scaleY * scale), (flipX ? SpriteEffects.FlipHorizontally : 0) | (flipY ? SpriteEffects.FlipVertically : 0), 0f);
         }
 
         public override ISong OpenSong(string inst, string voices) { return new XboxSong(ReadAll(inst), voices == null ? null : ReadAll(voices)); }
@@ -96,6 +97,19 @@ namespace FNF
         }
 
         public override void OpenUrl(string url) { var _ = Windows.System.Launcher.LaunchUriAsync(new Uri(url)); }
+        public override void Vibrate(float strength, float seconds)
+        {
+            if (rumble > 0 && strength < rumbleStrength) return;
+            rumble = seconds;
+            rumbleStrength = strength;
+            GamePad.SetVibration(PlayerIndex.One, strength, strength);
+        }
+
+        public void Update(float dt)
+        {
+            if (rumble > 0 && (rumble -= dt) <= 0) GamePad.SetVibration(PlayerIndex.One, 0, 0);
+        }
+
         public override void Log(string text) { CrashLog.Write(text); }
     }
 }

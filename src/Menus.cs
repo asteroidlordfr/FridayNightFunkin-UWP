@@ -67,6 +67,7 @@ namespace FNF
             {
                 leaving = true;
                 enter.Play("press");
+                Platform.I.Vibrate(1, 0.5f);
                 Flash(0xFFFFFF, 1);
                 Assets.Play("confirmMenu", 0.7f);
                 After(2, () => Game.SwitchTo(new MainMenuState()));
@@ -106,14 +107,14 @@ namespace FNF
 
     public class MainMenuState : State
     {
-        private static readonly string[] Options = { "story mode", "freeplay", "github" };
+        private static readonly string[] Buttons = { "story mode", "freeplay", "options", "github" };
         private static int selected;
         private readonly List<Sprite> items = new List<Sprite>();
         private Sprite magenta;
         private bool chosen;
         private float flicker;
 
-        public override IEnumerable<string> Images { get { return new[] { "menuBG", "menuDesat", "FNF_main_menu_assets", "gen/github" }; } }
+        public override IEnumerable<string> Images { get { return new[] { "menuBG", "menuDesat", "FNF_main_menu_assets", "alphabet" }; } }
 
         public override void Create()
         {
@@ -128,11 +129,19 @@ namespace FNF
             }
             magenta.Visible = false;
             magenta.Tint(0xfd719b);
-            for (int i = 0; i < Options.Length; i++)
+            for (int i = 0; i < Buttons.Length; i++)
             {
-                var s = new Sprite(0, 60 + i * 160).Scroll(0);
-                s.SetAtlas(Assets.Sparrow(Options[i] == "github" ? "gen/github" : "FNF_main_menu_assets"));
-                s.AddByPrefix("idle", Options[i] + " basic", 24).AddByPrefix("selected", Options[i] + " white", 24);
+                var s = new Sprite(0, 40 + i * 155).Scroll(0);
+                if (Buttons[i] == "github")
+                {
+                    s.SetAtlas(WordButton.Make("GITHUB"));
+                    s.AddByPrefix("idle", "basic", 12).AddByPrefix("selected", "white", 12);
+                }
+                else
+                {
+                    s.SetAtlas(Assets.Sparrow("FNF_main_menu_assets"));
+                    s.AddByPrefix("idle", Buttons[i] + " basic", 24).AddByPrefix("selected", Buttons[i] + " white", 24);
+                }
                 items.Add(s);
                 World.Add(s);
             }
@@ -151,9 +160,10 @@ namespace FNF
             for (int i = 0; i < items.Count; i++)
             {
                 items[i].Play(i == selected ? "selected" : "idle");
-                if (i == selected) { Cam.TargetX = items[i].GraphicMidX; Cam.TargetY = items[i].GraphicMidY; }
+                if (Buttons[i] == "github") items[i].ScaleX = items[i].ScaleY = i == selected ? 0.66f : 0.53f;
                 items[i].UpdateHitbox();
                 items[i].ScreenCenterX();
+                if (i == selected) { Cam.TargetX = items[i].MidX; Cam.TargetY = items[i].MidY; }
             }
         }
 
@@ -172,11 +182,12 @@ namespace FNF
             if (Keys.Pressed(Key.Down)) { Assets.Play("scrollMenu"); Move(1); }
             if (Keys.Pressed(Key.Back)) { Game.SwitchTo(new TitleState()); return; }
             if (!Keys.Pressed(Key.Accept) && !Keys.Pressed(Key.Start)) return;
-            if (selected == 2) { Platform.I.OpenUrl("https://github.com/asteroidlordyt"); return; }
+            Util.MenuRumble();
+            if (Buttons[selected] == "github") { Platform.I.OpenUrl("https://github.com/asteroidlordfr"); return; }
             chosen = true;
             Assets.Play("confirmMenu");
             foreach (var s in items) if (s != items[selected]) { var o = s; Tween(0.4f, Ease.QuadOut, p => o.Alpha = 1 - p); }
-            After(1, () => Game.SwitchTo(selected == 0 ? (State)new StoryMenuState() : new FreeplayState()));
+            After(1, () => Game.SwitchTo(selected == 0 ? (State)new StoryMenuState() : selected == 1 ? new FreeplayState() : (State)new OptionsState()));
         }
     }
 
@@ -313,6 +324,7 @@ namespace FNF
             {
                 chosen = true;
                 Assets.Play("confirmMenu");
+                Util.MenuRumble();
                 weekPictures[week].ResumeAnim();
                 characters[1].Play("bfConfirm");
                 PlayState.Playlist = Weeks[week].ToList();
@@ -400,6 +412,7 @@ namespace FNF
             else if (Keys.Pressed(Key.Accept) || Keys.Pressed(Key.Start))
             {
                 leaving = true;
+                Util.MenuRumble();
                 PlayState.StoryMode = false;
                 var song = Song.Load(Songs[selected], difficulty);
                 Music.Stop();

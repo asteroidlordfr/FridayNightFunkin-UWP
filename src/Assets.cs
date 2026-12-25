@@ -94,6 +94,12 @@ namespace FNF
             return a.TryGetValue(key, out v) ? (int)float.Parse(v, CultureInfo.InvariantCulture) : fallback;
         }
 
+        public static List<Frame[]> Letters(string word)
+        {
+            var all = Sparrow("alphabet").Frames;
+            return word.Select(c => new[] { "0000", "0002" }.Select(n => all.First(f => f.Name == c + " bold" + n)).ToArray()).ToList();
+        }
+
         public static Atlas Packer(string name)
         {
             List<Frame> f;

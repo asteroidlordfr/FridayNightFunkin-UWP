@@ -42,7 +42,7 @@ namespace FNF
         public float X, Y, OffsetX, OffsetY, OriginX, OriginY, ScaleX = 1, ScaleY = 1, Width, Height;
         public float ScrollX = 1, ScrollY = 1, Alpha = 1, VelX, VelY, AccX, AccY;
         public float R = 1, G = 1, B = 1;
-        public bool FlipX, Visible = true, Smooth = true, Dead;
+        public bool FlipX, FlipY, UpsideDown, Visible = true, Smooth = true, Dead;
         public int Id;
 
         private Atlas atlas;
@@ -186,11 +186,12 @@ namespace FNF
             float ox = FlipX ? frame.FullW - frame.OffX - frame.W : frame.OffX;
             float px = X + dx - cam.ScrollX * ScrollX - OffsetX + OriginX + (ox - OriginX) * ScaleX;
             float py = Y + dy - cam.ScrollY * ScrollY - OffsetY + OriginY + (frame.OffY - OriginY) * ScaleY;
+            if (UpsideDown) py = Game.Height - py - frame.H * ScaleY;
             float z = cam.Zoom;
             px = (px - Game.Width / 2f) * z + Game.Width / 2f;
             py = (py - Game.Height / 2f) * z + Game.Height / 2f;
             if (px > Game.Width || py > Game.Height || px + frame.W * ScaleX * z < 0 || py + frame.H * ScaleY * z < 0) return;
-            Platform.I.Draw(atlas.Tex.Handle, px, py, ScaleX * z, ScaleY * z, frame.X, frame.Y, frame.W, frame.H, FlipX,
+            Platform.I.Draw(atlas.Tex.Handle, px, py, ScaleX * z, ScaleY * z, frame.X, frame.Y, frame.W, frame.H, FlipX, FlipY,
                             R * alpha, G * alpha, B * alpha, alpha, Smooth);
         }
     }
@@ -200,6 +201,8 @@ namespace FNF
         public static readonly Random Rng = new Random();
         public static int Int(int min, int max) { return Rng.Next(min, max + 1); }
         public static float Float(float min, float max) { return min + (float)Rng.NextDouble() * (max - min); }
+        public static void Rumble(float strength, float seconds) { if (Options.Haptics) Platform.I.Vibrate(strength, seconds); }
+        public static void MenuRumble() { Platform.I.Vibrate(0.6f, 0.18f); }
         public static bool Chance(int percent) { return Rng.Next(100) < percent; }
         public static float Lerp(float a, float b, float t) { return a + (b - a) * t; }
         public static float PerFrame(float k, float dt) { return k >= 1 ? 1 : 1 - (float)Math.Pow(1 - k, dt * 60); }
@@ -209,7 +212,7 @@ namespace FNF
         {
             var t = Assets.Image("gen/white");
             float r = ((rgb >> 16) & 255) / 255f, g = ((rgb >> 8) & 255) / 255f, b = (rgb & 255) / 255f;
-            Platform.I.Draw(t.Handle, x, y, w / t.Width, h / t.Height, 0, 0, t.Width, t.Height, false, r * alpha, g * alpha, b * alpha, alpha, false);
+            Platform.I.Draw(t.Handle, x, y, w / t.Width, h / t.Height, 0, 0, t.Width, t.Height, false, false, r * alpha, g * alpha, b * alpha, alpha, false);
         }
         public static void Rect(Camera c, float x, float y, float w, float h, uint rgb, float alpha)
         {

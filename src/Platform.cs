@@ -24,13 +24,14 @@ namespace FNF
         public abstract object Upload(byte[] pixels, int width, int height);
         public abstract void Free(object texture);
         public abstract void Draw(object texture, float x, float y, float scaleX, float scaleY,
-                                  int sx, int sy, int sw, int sh, bool flipX, float r, float g, float b, float a, bool smooth);
+                                  int sx, int sy, int sw, int sh, bool flipX, bool flipY, float r, float g, float b, float a, bool smooth);
         public abstract ISong OpenSong(string inst, string voices);
         public abstract object DecodeSound(string path);
         public abstract void PlaySound(object sound, float volume);
         public abstract string LoadSave();
         public abstract void WriteSave(string text);
         public abstract void OpenUrl(string url);
+        public abstract void Vibrate(float strength, float seconds);
         public abstract void Log(string text);
 
         public string ReadText(string path)

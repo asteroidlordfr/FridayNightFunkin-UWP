@@ -53,6 +53,7 @@ namespace FNF
             Guard("Update", () =>
             {
                 ReadKeys();
+                platform.Update((float)time.ElapsedGameTime.TotalSeconds);
                 Game.Update((float)time.ElapsedGameTime.TotalSeconds);
                 if (Game.Current != null && Game.Current != logged) { logged = Game.Current; CrashLog.Write("Opened " + logged.GetType().Name); }
                 base.Update(time);

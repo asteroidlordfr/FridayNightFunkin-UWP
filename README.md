@@ -10,7 +10,7 @@
 A port of Friday Night Funkin' week 7 (April 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
 Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninjamuffin99.
 
-![Title screen](gitimages/TItleScreen.png)
+![Title screen](gitimages/TItleScreenv2.png)
 
 </div>
 
@@ -29,7 +29,7 @@ There is some subtle QOL changes that weren't in the original build listed below
 - Auto song pause if gamepad is disconnected
 - Settings inspired from Psych Engine
 
-![Freeplay](gitimages/Freeplay.png)
+![Freeplay](gitimages/Freeplayv2.png)
 
 The chart editor and logging in to Newgrounds are not included in this port.
 

@@ -39,7 +39,7 @@ namespace FNF
 
     public class Sprite : IThing
     {
-        public float X, Y, OffsetX, OffsetY, OriginX, OriginY, ScaleX = 1, ScaleY = 1, Width, Height;
+        public float X, Y, OffsetX, OffsetY, OriginX, OriginY, ScaleX = 1, ScaleY = 1, Width, Height, Angle;
         public float ScrollX = 1, ScrollY = 1, Alpha = 1, VelX, VelY, AccX, AccY;
         public float R = 1, G = 1, B = 1;
         public bool FlipX, FlipY, UpsideDown, Visible = true, Smooth = true, Dead;
@@ -146,6 +146,7 @@ namespace FNF
 
         public string AnimName { get { return cur == null ? "" : cur.Name; } }
         public bool AnimFinished { get; private set; }
+        public int FrameCount { get { return cur == null ? 0 : cur.Frames.Length; } }
         public int CurFrame { get; private set; }
         public void PauseAnim() { paused = true; }
         public void ResumeAnim() { paused = false; }
@@ -186,13 +187,30 @@ namespace FNF
             float ox = FlipX ? frame.FullW - frame.OffX - frame.W : frame.OffX;
             float px = X + dx - cam.ScrollX * ScrollX - OffsetX + OriginX + (ox - OriginX) * ScaleX;
             float py = Y + dy - cam.ScrollY * ScrollY - OffsetY + OriginY + (frame.OffY - OriginY) * ScaleY;
+            float turn = Angle * (float)Math.PI / 180;
+            if (Angle != 0)
+            {
+                float vx = (ox - OriginX) * ScaleX, vy = (frame.OffY - OriginY) * ScaleY, c = (float)Math.Cos(turn), s = (float)Math.Sin(turn);
+                px += vx * c - vy * s - vx;
+                py += vx * s + vy * c - vy;
+            }
             if (UpsideDown) py = Game.Height - py - frame.H * ScaleY;
             float z = cam.Zoom;
             px = (px - Game.Width / 2f) * z + Game.Width / 2f;
             py = (py - Game.Height / 2f) * z + Game.Height / 2f;
-            if (px > Game.Width || py > Game.Height || px + frame.W * ScaleX * z < 0 || py + frame.H * ScaleY * z < 0) return;
+            if (Angle == 0 && (px > Game.Width || py > Game.Height || px + frame.W * ScaleX * z < 0 || py + frame.H * ScaleY * z < 0)) return;
+            int by = atlas.Tex.Shrink;
+            if (by > 1)
+            {
+                int x0 = frame.X / by, y0 = frame.Y / by, x1 = (frame.X + frame.W + by - 1) / by, y1 = (frame.Y + frame.H + by - 1) / by;
+                px -= (FlipX ? x1 * by - frame.X - frame.W : frame.X - x0 * by) * ScaleX * z;
+                py -= (FlipY ? y1 * by - frame.Y - frame.H : frame.Y - y0 * by) * ScaleY * z;
+                Platform.I.Draw(atlas.Tex.Handle, px, py, ScaleX * z * by, ScaleY * z * by, x0, y0, x1 - x0, y1 - y0, FlipX, FlipY,
+                                R * alpha, G * alpha, B * alpha, alpha, Smooth, turn);
+                return;
+            }
             Platform.I.Draw(atlas.Tex.Handle, px, py, ScaleX * z, ScaleY * z, frame.X, frame.Y, frame.W, frame.H, FlipX, FlipY,
-                            R * alpha, G * alpha, B * alpha, alpha, Smooth);
+                            R * alpha, G * alpha, B * alpha, alpha, Smooth, turn);
         }
     }
 

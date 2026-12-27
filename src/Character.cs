@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace FNF
@@ -26,18 +27,28 @@ namespace FNF
             { "senpai-angry", "weeb/senpai" },
             { "spirit", "weeb/spirit" },
             { "parents-christmas", "christmas/mom_dad_christmas_assets" },
+            { "gf-tankmen", "gfTankmen" },
+            { "pico-speaker", "picoSpeaker" },
+            { "tankman", "tankmanCaptain" },
+            { "bf-holding-gf", "bfAndGF" },
+            { "bf-holding-gf-dead", "bfHoldingGF-DEAD" },
         };
+
+        public static readonly Dictionary<string, Action<Character>> Extra = new Dictionary<string, Action<Character>>();
 
         public readonly string Name;
         public readonly bool IsPlayer;
         public float HoldTimer;
         private bool danced;
+        private readonly Queue<double[]> shots;
         private readonly Dictionary<string, float[]> offsets = new Dictionary<string, float[]>();
 
         public Character(float x, float y, string name, bool isPlayer = false) : base(x, y)
         {
             Name = name;
             IsPlayer = isPlayer;
+            Action<Character> build;
+            if (Extra.TryGetValue(name, out build)) { SetAtlas(Assets.Sparrow(Sheets[name])); build(this); }
             switch (name)
             {
                 case "gf":
@@ -54,7 +65,7 @@ namespace FNF
                     AddByIndices("hairFall", "GF Dancing Beat Hair Landing", new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, 24, false);
                     AddByPrefix("scared", "GF FEAR", 24);
                     AddOffset("cheer");
-                    AddOffset("sad", -2, -2);
+                    AddOffset("sad", -2, -21);
                     AddOffset("danceLeft", 0, -9);
                     AddOffset("danceRight", 0, -9);
                     AddOffset("singUP", 0, 4);
@@ -80,7 +91,7 @@ namespace FNF
                     AddByIndices("hairFall", "GF Dancing Beat Hair Landing", new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, 24, false);
                     AddByPrefix("scared", "GF FEAR", 24);
                     AddOffset("cheer");
-                    AddOffset("sad", -2, -2);
+                    AddOffset("sad", -2, -21);
                     AddOffset("danceLeft", 0, -9);
                     AddOffset("danceRight", 0, -9);
                     AddOffset("singUP", 0, 4);
@@ -92,8 +103,78 @@ namespace FNF
                     AddOffset("scared", -2, -17);
                     PlayAnim("danceRight");
                     break;
+                case "gf-tankmen":
+                    SetAtlas(Assets.Sparrow("gfTankmen"));
+                    AddByIndices("sad", "GF Crying at Gunpoint", Util.Range(0, 13), 24, true);
+                    AddByIndices("danceLeft", "GF Dancing at Gunpoint", new[] { 30, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 }, 24, false);
+                    AddByIndices("danceRight", "GF Dancing at Gunpoint", Util.Range(15, 15), 24, false);
+                    AddOffset("sad", -2, -21);
+                    AddOffset("danceLeft", 0, -9);
+                    AddOffset("danceRight", 0, -9);
+                    PlayAnim("danceRight");
+                    break;
+                case "pico-speaker":
+                    SetAtlas(Assets.Sparrow("picoSpeaker"));
+                    for (int i = 1; i <= 4; i++) AddByPrefix("shoot" + i, "Pico shoot " + i, 24, false);
+                    AddOffset("shoot1");
+                    AddOffset("shoot2", -1, -128);
+                    AddOffset("shoot3", 412, -64);
+                    AddOffset("shoot4", 439, -19);
+                    PlayAnim("shoot1");
+                    shots = new Queue<double[]>(Song.PicoNotes());
+                    break;
+                case "tankman":
+                    SetAtlas(Assets.Sparrow("tankmanCaptain"));
+                    AddByPrefix("idle", "Tankman Idle Dance", 24, false);
+                    AddByPrefix("singLEFT", "Tankman Right Note ", 24, false);
+                    AddByPrefix("singRIGHT", "Tankman Note Left ", 24, false);
+                    AddByPrefix("singUP", "Tankman UP note ", 24, false);
+                    AddByPrefix("singDOWN", "Tankman DOWN note ", 24, false);
+                    AddByPrefix("singDOWN-alt", "PRETTY GOOD", 24, false);
+                    AddByPrefix("singUP-alt", "TANKMAN UGH", 24, false);
+                    AddOffset("idle");
+                    AddOffset("singUP", 24, 56);
+                    AddOffset("singRIGHT", -1, -7);
+                    AddOffset("singLEFT", 100, -14);
+                    AddOffset("singDOWN", 98, -90);
+                    PlayAnim("idle");
+                    FlipX = true;
+                    break;
+                case "bf-holding-gf":
+                    SetAtlas(Assets.Sparrow("bfAndGF"));
+                    AddByPrefix("idle", "BF idle dance", 24, false);
+                    foreach (var d in new[] { "UP", "LEFT", "RIGHT", "DOWN" })
+                    {
+                        AddByPrefix("sing" + d, "BF NOTE " + d + "0", 24, false);
+                        AddByPrefix("sing" + d + "miss", "BF NOTE " + d + " MISS", 24, false);
+                    }
+                    AddByPrefix("bfCatch", "BF catches GF", 24, false);
+                    AddOffset("idle");
+                    AddOffset("singUP", -29, 10);
+                    AddOffset("singRIGHT", -41, 23);
+                    AddOffset("singLEFT", 12, 7);
+                    AddOffset("singDOWN", -10, -10);
+                    AddOffset("singUPmiss", -29, 10);
+                    AddOffset("singRIGHTmiss", -41, 23);
+                    AddOffset("singLEFTmiss", 12, 7);
+                    AddOffset("singDOWNmiss", -10, -10);
+                    PlayAnim("idle");
+                    FlipX = true;
+                    break;
+                case "bf-holding-gf-dead":
+                    SetAtlas(Assets.Sparrow("bfHoldingGF-DEAD"));
+                    AddByPrefix("firstDeath", "BF Dies with GF", 24, false);
+                    AddByPrefix("deathLoop", "BF Dead with GF Loop", 24, true);
+                    AddByPrefix("deathConfirm", "RETRY confirm holding gf", 24, false);
+                    AddOffset("firstDeath", 37, 14);
+                    AddOffset("deathLoop", 37, -3);
+                    AddOffset("deathConfirm", 37, 28);
+                    PlayAnim("firstDeath");
+                    FlipX = true;
+                    break;
                 case "gf-car":
                     SetAtlas(Assets.Sparrow("gfCar"));
+                    AddByIndices("idleHair", "GF Dancing Beat Hair blowing CAR", new[] { 10, 11, 12, 25, 26, 27 }, 24, true);
                     AddByIndices("singUP", "GF Dancing Beat Hair blowing CAR", new[] { 0 }, 24, false);
                     AddByIndices("danceLeft", "GF Dancing Beat Hair blowing CAR", new[] { 30, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 }, 24, false);
                     AddByIndices("danceRight", "GF Dancing Beat Hair blowing CAR", new[] { 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 }, 24, false);
@@ -159,6 +240,7 @@ namespace FNF
                     break;
                 case "mom-car":
                     SetAtlas(Assets.Sparrow("momCar"));
+                    AddByIndices("idleHair", "Mom Idle", Util.Range(10, 4), 24, true);
                     AddByPrefix("idle", "Mom Idle", 24, false);
                     AddByPrefix("singUP", "Mom Up Pose", 24, false);
                     AddByPrefix("singDOWN", "MOM DOWN POSE", 24, false);
@@ -179,10 +261,10 @@ namespace FNF
                     AddByPrefix("singLEFT", "Monster left note", 24, false);
                     AddByPrefix("singRIGHT", "Monster Right note", 24, false);
                     AddOffset("idle");
-                    AddOffset("singUP", -20, 50);
-                    AddOffset("singRIGHT", -51);
-                    AddOffset("singLEFT", -30);
-                    AddOffset("singDOWN", -30, -40);
+                    AddOffset("singUP", -20, 94);
+                    AddOffset("singRIGHT", -51, 30);
+                    AddOffset("singLEFT", -30, 20);
+                    AddOffset("singDOWN", -50, -80);
                     PlayAnim("idle");
                     break;
                 case "monster-christmas":
@@ -292,6 +374,8 @@ namespace FNF
                     break;
                 case "bf-car":
                     SetAtlas(Assets.Sparrow("bfCar"));
+                    AddByIndices("idleHair", "BF idle dance", Util.Range(10, 4), 24, true);
+                    AddOffset("idleHair", -5);
                     AddByPrefix("idle", "BF idle dance", 24, false);
                     AddByPrefix("singUP", "BF NOTE UP0", 24, false);
                     AddByPrefix("singLEFT", "BF NOTE LEFT0", 24, false);
@@ -443,23 +527,33 @@ namespace FNF
             }
         }
 
-        private void AddOffset(string anim, float x = 0, float y = 0) { offsets[anim] = new[] { x, y }; }
+        public void AddOffset(string anim, float x = 0, float y = 0) { offsets[anim] = new[] { x, y }; }
 
         public bool IsGf { get { return Name.StartsWith("gf"); } }
 
         public override void Update(float dt)
         {
-            if (!Name.StartsWith("bf"))
+            if (!IsPlayer)
             {
                 if (AnimName.StartsWith("sing")) HoldTimer += dt;
                 if (HoldTimer >= Conductor.StepCrochet * (Name == "dad" ? 6.1 : 4) * 0.001) { Dance(); HoldTimer = 0; }
             }
+            if (Name.EndsWith("-car") && !AnimName.StartsWith("sing") && AnimFinished) PlayAnim("idleHair");
+            if (shots != null) Shoot();
             if (Name == "gf" && AnimName == "hairFall" && AnimFinished) PlayAnim("danceRight");
             base.Update(dt);
         }
 
+        private void Shoot()
+        {
+            while (shots.Count > 0 && Conductor.SongPosition > shots.Peek()[0])
+                PlayAnim("shoot" + ((shots.Dequeue()[1] >= 2 ? 3 : 1) + Util.Int(0, 1)), true);
+            if (AnimFinished) PlayAnim(AnimName, true, Math.Max(0, FrameCount - 3));
+        }
+
         public void Dance()
         {
+            if (shots != null || (Name == "tankman" && AnimName == "singDOWN-alt")) return;
             if (IsGf || Name == "spooky")
             {
                 if (AnimName.StartsWith("hair")) return;

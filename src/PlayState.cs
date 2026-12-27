@@ -12,15 +12,15 @@ namespace FNF
 
         public readonly double Time;
         public readonly int Dir;
-        public readonly bool IsHold, MustPress;
+        public readonly bool IsHold, MustPress, Alt;
         private readonly double late;
         public bool CanBeHit, TooLate, WasGoodHit;
         public int Piece;
 
-        public Note(double time, int dir, bool mustPress, Note previous, bool hold, bool pixel, double speed)
+        public Note(double time, int dir, bool mustPress, Note previous, bool hold, bool pixel, double speed, bool alt = false)
         {
             late = Math.Max(Conductor.Late, Math.Min(Conductor.LateSlow, 110 / (0.45 * speed)));
-            Time = time; Dir = dir; IsHold = hold; MustPress = mustPress;
+            Time = time; Dir = dir; IsHold = hold; MustPress = mustPress; Alt = alt;
             X = 50; Y = -2000; ScrollX = ScrollY = 0;
             if (pixel)
             {
@@ -33,7 +33,7 @@ namespace FNF
             else
             {
                 SetAtlas(Assets.Sparrow("NOTE_assets"));
-                AddByPrefix("scroll", Colors[dir] + "0");
+                AddByPrefix("scroll", Colors[dir] + " instance");
                 if (hold) { AddByPrefix("end", Ends[dir]); AddByPrefix("hold", Colors[dir] + " hold piece"); }
                 Resize(0.7f);
             }
@@ -76,26 +76,13 @@ namespace FNF
 
     public class HealthIcon : Sprite
     {
+        public static readonly Dictionary<string, string> Extra = new Dictionary<string, string>();
+        public static string Image(string who) { return Extra.ContainsKey(who) ? Extra[who] : "icons/icon-" + (who == "bf-pixel" ? who : who.Split('-')[0]); }
+
         public HealthIcon(string who, bool isPlayer)
         {
-            SetAtlas(Assets.Grid("iconGrid", 150, 150));
-            int[] f;
-            switch (who)
-            {
-                case "bf": case "bf-car": case "bf-christmas": f = new[] { 0, 1 }; break;
-                case "bf-pixel": f = new[] { 21, 21 }; break;
-                case "spooky": f = new[] { 2, 3 }; break;
-                case "pico": f = new[] { 4, 5 }; break;
-                case "mom": case "mom-car": f = new[] { 6, 7 }; break;
-                case "dad": f = new[] { 12, 13 }; break;
-                case "senpai": case "senpai-angry": f = new[] { 22, 22 }; break;
-                case "spirit": f = new[] { 23, 23 }; break;
-                case "gf": f = new[] { 16, 16 }; break;
-                case "parents-christmas": f = new[] { 17, 17 }; break;
-                case "monster": case "monster-christmas": f = new[] { 19, 20 }; break;
-                default: f = new[] { 10, 11 }; break;
-            }
-            AddFrames("icon", f, 0, false);
+            SetAtlas(Assets.Grid(Image(who), 150, 150));
+            AddFrames("icon", new[] { 0, 1 }, 0, false);
             Play("icon");
             FlipX = isPlayer;
         }
@@ -107,27 +94,31 @@ namespace FNF
         public static bool StoryMode;
         public static int Week, CampaignScore;
         public static bool Botplay;
+        public static int Deaths;
 
         private static readonly string[] Dirs = { "LEFT", "DOWN", "UP", "RIGHT" };
 
-        private readonly Song song;
+        protected readonly Song song;
         private readonly string stage;
         private readonly bool pixel;
         private ISong audio;
 
-        private Character dad, gf;
-        private Boyfriend bf;
+        protected Character dad, gf;
+        protected Boyfriend bf;
         private readonly List<Note> unspawned = new List<Note>(), notes = new List<Note>();
         private readonly List<Sprite> strums = new List<Sprite>(), playerStrums = new List<Sprite>();
         private Sprite barBack, iconP1, iconP2;
         private Text score;
 
-        private float health = 1, defaultZoom = 1.05f;
-        private int combo, points, gfSpeed = 1;
-        private bool zooming, started, songPlaying, ending, camOnPlayer, camSet;
+        protected float health = 1, defaultZoom = 1.05f;
+        private int combo, misses, points, gfSpeed = 1;
+        protected bool zooming;
+        private bool started, songPlaying, ending, camOnPlayer, camSet;
         private double position = -5000;
-        private bool paused, dead, usedBot;
+        protected bool paused;
+        private bool dead, usedBot;
         private Text botText;
+        private readonly int jeff = GameOver.PickJeff();
         private PauseMenu pause;
         private GameOver over;
 
@@ -139,6 +130,8 @@ namespace FNF
             pixel = stage.StartsWith("school");
         }
 
+        public static PlayState Make(Song song, bool skipIntro) { return song.Mod == null ? new PlayState(song, skipIntro) : song.Mod.Play(song, skipIntro); }
+
         public static string StageOf(string key)
         {
             switch (key)
@@ -148,18 +141,22 @@ namespace FNF
                 case "satin-panties": case "high": case "milf": return "limo";
                 case "cocoa": case "eggnog": return "mall";
                 case "winter-horrorland": return "mallEvil";
+                case "ugh": case "guns": case "stress": return "tank";
                 case "senpai": case "roses": return "school";
                 case "thorns": return "schoolEvil";
                 default: return "stage";
             }
         }
 
-        private string GfName
+        private string DeadName { get { return pixel ? "bf-pixel-dead" : song.Key == "stress" ? "bf-holding-gf-dead" : "bf"; } }
+
+        protected virtual string GfName
         {
             get
             {
                 switch (stage)
                 {
+                    case "tank": return song.Key == "stress" ? "pico-speaker" : "gf-tankmen";
                     case "limo": return "gf-car";
                     case "mall": case "mallEvil": return "gf-christmas";
                     case "school": case "schoolEvil": return "gf-pixel";
@@ -172,12 +169,12 @@ namespace FNF
         {
             get
             {
-                var l = new List<string> { "iconGrid", "healthBar", "alphabet" };
+                var l = new List<string> { HealthIcon.Image(song.Player1), HealthIcon.Image(song.Player2), "healthBar", "alphabet", "noteSplashes" };
                 string p = pixel ? "weeb/pixelUI/" : "", s = pixel ? "-pixel" : "";
                 foreach (var n in new[] { "sick", "good", "bad", "shit", "combo", "ready", "set", pixel ? "date" : "go" }) l.Add(p + n + s);
                 for (int i = 0; i < 10; i++) l.Add(p + "num" + i + s);
                 if (pixel) l.AddRange(new[] { "weeb/pixelUI/arrows-pixels", "weeb/pixelUI/arrowEnds" }); else l.Add("NOTE_assets");
-                foreach (var c in new[] { GfName, song.Player1, song.Player2, pixel ? "bf-pixel-dead" : "bf" }) l.Add(Character.Sheets[c]);
+                foreach (var c in new[] { GfName, song.Player1, song.Player2, DeadName }) l.Add(Character.Sheets[c]);
                 l.AddRange(StageImages());
                 if (HasDialogue) l.AddRange(DialogueBox.Images(song.Key));
                 return l;
@@ -186,10 +183,12 @@ namespace FNF
 
         public override void LoadInBackground()
         {
-            audio = Platform.I.OpenSong("assets/music/" + song.Name + "_Inst.ogg", song.NeedsVoices ? "assets/music/" + song.Name + "_Voices.ogg" : null);
+            audio = Platform.I.OpenSong(song.Audio + "_Inst.ogg", song.NeedsVoices ? song.Audio + "_Voices.ogg" : null);
+            if (HasFilm) film = Film.Open(song.Key);
+            if (stage == "tank") Assets.Load(GameOver.JeffLine(jeff));
         }
 
-        public override void Closed() { if (audio != null) { audio.Dispose(); audio = null; } }
+        public override void Closed() { if (audio != null) { audio.Dispose(); audio = null; } if (film != null) { film.Dispose(); film = null; } }
 
         protected override double SongTime { get { return position; } }
 
@@ -208,6 +207,7 @@ namespace FNF
                 case "gf": dad.X = gf.X; dad.Y = gf.Y; gf.Visible = false; if (StoryMode) { camX += 600; ZoomTo(1.3f); } break;
                 case "spooky": dad.Y += 200; break;
                 case "monster": dad.Y += 100; break;
+                case "tankman": dad.Y += 180; break;
                 case "monster-christmas": dad.Y += 130; break;
                 case "dad": camX += 400; break;
                 case "pico": camX += 600; dad.Y += 300; break;
@@ -219,6 +219,10 @@ namespace FNF
             switch (stage)
             {
                 case "limo": bf.Y -= 220; bf.X += 260; break;
+                case "tank":
+                    gf.X -= 30; gf.Y += 10; bf.X += 40; dad.X -= 80; dad.Y += 60;
+                    if (song.Key == "stress") { gf.X -= 50; gf.Y -= 200; } else { gf.X -= 170; gf.Y -= 75; }
+                    break;
                 case "mall": bf.X += 200; break;
                 case "mallEvil": bf.X += 320; dad.Y -= 80; break;
                 case "school": case "schoolEvil": bf.X += 200; bf.Y += 220; gf.X += 180; gf.Y += 300; break;
@@ -228,6 +232,7 @@ namespace FNF
             if (stage == "limo") World.Add(limo);
             if (stage == "schoolEvil") World.Add(new Trail(dad));
             World.Add(dad); World.Add(bf);
+            World.AddRange(foreground);
 
             MakeNotes();
             Cam.Follow(camX, camY, 0.04f);
@@ -252,12 +257,12 @@ namespace FNF
                 {
                     int dir = (int)(n[1] % 4);
                     bool must = n[1] > 3 ? !section.MustHit : section.MustHit;
-                    previous = new Note(n[0], dir, must, previous, false, pixel, song.Speed);
+                    previous = new Note(n[0], dir, must, previous, false, pixel, song.Speed, n[3] > 0);
                     unspawned.Add(previous);
                     int pieces = (int)Math.Floor(n[2] / Conductor.StepCrochet);
                     for (int i = 0; i < pieces; i++)
                     {
-                        previous = new Note(n[0] + Conductor.StepCrochet * (i + 1), dir, must, previous, true, pixel, song.Speed) { Piece = i };
+                        previous = new Note(n[0] + Conductor.StepCrochet * (i + 1), dir, must, previous, true, pixel, song.Speed, n[3] > 0) { Piece = i };
                         unspawned.Add(previous);
                     }
                 }
@@ -266,7 +271,7 @@ namespace FNF
             unspawned.AddRange(sorted);
         }
 
-        private void StartCountdown()
+        protected void StartCountdown()
         {
             for (int player = 0; player < 2; player++)
                 for (int i = 0; i < 4; i++) MakeStrum(player, i);
@@ -314,7 +319,7 @@ namespace FNF
             else
             {
                 s.SetAtlas(Assets.Sparrow("NOTE_assets"));
-                s.AddByPrefix("static", "arrow" + d);
+                s.AddByPrefix("static", "arrow static instance " + new[] { 1, 2, 4, 3 }[i]);
                 s.AddByPrefix("pressed", d.ToLowerInvariant() + " press", 24, false);
                 s.AddByPrefix("confirm", d.ToLowerInvariant() + " confirm", 24, false);
                 s.Resize(0.7f);
@@ -348,7 +353,9 @@ namespace FNF
         public override void Update(float dt)
         {
             if (dead) { over.Update(dt); return; }
-            if (paused) { pause.Update(dt); return; }
+            if (paused) { Keys.Interrupted = false; pause.Update(dt); return; }
+            if (!started && (Keys.Pressed(Key.Start) || Interrupted)) { PauseCutscene(); return; }
+            if (film != null) { UpdateFilm(dt); return; }
 
             if (started && !songPlaying)
             {
@@ -362,8 +369,10 @@ namespace FNF
             if (dialogue != null) dialogue.Update(dt);
             foreach (var s in strums) s.Update(dt);
             foreach (var n in notes) n.Update(dt);
+            foreach (var s in splashes) s.Update(dt);
+            splashes.RemoveAll(s => s.Dead);
 
-            if ((Keys.Pressed(Key.Start) || (Keys.ControllerLost && !Keys.Locked)) && started && !ending) { OpenPause(); return; }
+            if ((Keys.Pressed(Key.Start) || Interrupted) && started && !ending) { OpenPause(); return; }
 
             UpdateIcons(dt);
             UpdateCamera(dt);
@@ -450,7 +459,7 @@ namespace FNF
                 {
                     if (song.Name != "Tutorial") zooming = true;
                     var s = SectionNow;
-                    string anim = "sing" + Dirs[n.Dir] + (s != null && s.AltAnim ? "-alt" : "");
+                    string anim = "sing" + Dirs[n.Dir] + (n.Alt || (s != null && s.AltAnim) ? "-alt" : "");
                     dad.PlayAnim(dad.HasAnim(anim) ? anim : "sing" + Dirs[n.Dir], true);
                     dad.HoldTimer = 0;
                     audio.VoiceVolume = 1;
@@ -464,7 +473,7 @@ namespace FNF
                     {
                         health -= 0.0475f;
                         audio.VoiceVolume = 0;
-                        if (!n.IsHold) Util.Rumble(0.5f, 0.15f);
+                        if (!n.IsHold) { combo = 0; misses++; Util.Rumble(0.5f, 0.15f); }
                         if (!n.IsHold && !bf.Stunned) { bf.PlayAnim("sing" + Dirs[n.Dir] + "miss", true); bf.HoldTimer = 0; }
                     }
                     n.Dead = true;
@@ -535,7 +544,7 @@ namespace FNF
             if (bf.Stunned) return;
             health -= 0.04f;
             if (combo > 5) gf.PlayAnim("sad");
-            combo = 0;
+            misses++; combo = 0;
             points -= 10;
             Util.Rumble(0.5f, 0.15f);
             Assets.Play("missnote" + Util.Int(1, 3), Util.Float(0.1f, 0.2f));
@@ -549,7 +558,7 @@ namespace FNF
             if (n.WasGoodHit) return;
             if (!n.IsHold)
             {
-                PopUp(n.Time);
+                PopUp(n);
                 combo++;
                 if (!Botplay) Util.Rumble(0.2f, 0.06f);
             }
@@ -563,13 +572,14 @@ namespace FNF
             n.Dead = true;
         }
 
-        private void PopUp(double time)
+        private void PopUp(Note note)
         {
-            double diff = Math.Abs(time - (position - Conductor.InputDelay));
+            double diff = Math.Abs(note.Time - (position - Conductor.InputDelay));
             string rating = "sick"; int worth = 350;
             if (diff > Conductor.Bad) { rating = "shit"; worth = 50; }
             else if (diff > Conductor.Good) { rating = "bad"; worth = 100; }
             else if (diff > Conductor.Sick) { rating = "good"; worth = 200; }
+            if (Options.Splashes && rating == "sick") splashes.Add(new NoteSplash(note));
             points += worth;
 
             string folder = pixel ? "weeb/pixelUI/" : "", end = pixel ? "-pixel" : "";
@@ -605,10 +615,9 @@ namespace FNF
             if (s != null)
             {
                 Conductor.ChangeBpm(s.ChangeBpm ? s.Bpm : song.Bpm);
-                if (s.MustHit) dad.Dance();
             }
             bool milf = song.Key == "milf" && CurBeat >= 168 && CurBeat <= 200;
-            if (zooming && Cam.Zoom < 1.35f)
+            if (Options.CameraZoom && zooming && Cam.Zoom < 1.35f)
             {
                 if (milf) { Cam.Zoom += 0.015f; Hud.Zoom += 0.03f; }
                 if (TotalBeats % 4 == 0) { Cam.Zoom += 0.015f; Hud.Zoom += 0.03f; }
@@ -616,17 +625,24 @@ namespace FNF
             foreach (var i in new[] { iconP1, iconP2 }) { i.SetSize((int)(i.Width + 30)); i.UpdateHitbox(); }
             PlaceIcons();
             if (TotalBeats % gfSpeed == 0) gf.Dance();
-            if (!bf.AnimName.StartsWith("sing")) bf.PlayAnim("idle");
+            if (TotalBeats % 2 == 0 && !bf.AnimName.StartsWith("sing")) bf.PlayAnim("idle");
+            if ((TotalBeats % 2 == 0 || dad.Name == "spooky") && !dad.AnimName.StartsWith("sing")) dad.Dance();
             if (TotalBeats % 8 == 7 && song.Name == "Bopeebo") bf.PlayAnim("hey", true);
+            if (TotalBeats % 16 == 15 && song.Name == "Tutorial" && dad.Name == "gf" && TotalBeats > 16 && TotalBeats < 48)
+            {
+                bf.PlayAnim("hey", true);
+                dad.PlayAnim("cheer", true);
+            }
             StageBeat();
         }
 
         private void EndSong()
         {
             ending = true;
+            Deaths = 0;
             if (usedBot) points = 0;
             Highscore.Save(song.Name, points, song.Difficulty);
-            if (!StoryMode) { Music.Menu(0); Game.SwitchTo(new FreeplayState()); return; }
+            if (!StoryMode) { Music.Menu(0); Game.SwitchTo(new FreeplayState(song.Mod)); return; }
             CampaignScore += points;
             Playlist.RemoveAt(0);
             if (Playlist.Count == 0)
@@ -645,11 +661,34 @@ namespace FNF
             Game.SwitchTo(new PlayState(Song.Load(Playlist[0], song.Difficulty)));
         }
 
+        private static bool Interrupted { get { return Keys.Interrupted && Options.AutoPause && !Keys.Locked; } }
+
+        private void HoldCutscene(bool on)
+        {
+            paused = on;
+            Music.Pause(on);
+            Platform.I.PauseSounds(on);
+            if (film != null) film.Pause(on);
+        }
+
+        private void PauseCutscene()
+        {
+            HoldCutscene(true);
+            pause = new PauseMenu(song, choice =>
+            {
+                if (choice == 0) { HoldCutscene(false); pause = null; return; }
+                Platform.I.StopSounds();
+                Music.Stop();
+                if (choice == 1) Game.SwitchTo(Make(song, true));
+                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState(song.Mod)); }
+            }, true);
+        }
+
         private void OpenPause()
         {
             paused = true;
             if (songPlaying) audio.Pause();
-            pause = new PauseMenu(choice =>
+            pause = new PauseMenu(song, choice =>
             {
                 if (choice == 2)
                 {
@@ -658,42 +697,52 @@ namespace FNF
                 }
                 Music.Stop();
                 if (choice == 0) { paused = false; pause = null; if (songPlaying) audio.Resume(); }
-                else if (choice == 1) Game.SwitchTo(new PlayState(song, true));
-                else { Music.Menu(); Game.SwitchTo(new MainMenuState()); }
+                else if (choice == 1) Game.SwitchTo(Make(song, true));
+                else if (choice >= 4) Game.SwitchTo(Make(Song.Load(song.Key, choice - 4, song.Mod), true));
+                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState(song.Mod)); }
             });
         }
 
         private void Die()
         {
             dead = true;
+            Deaths++;
             Util.Rumble(1, 0.7f);
             audio.Dispose(); audio = null;
-            over = new GameOver(bf.X - Cam.ScrollX, bf.Y - Cam.ScrollY, pixel, Cam.Zoom, retry =>
+            over = new GameOver(bf.X - Cam.ScrollX, bf.Y - Cam.ScrollY, pixel, DeadName, stage == "tank" ? jeff : 0, Cam.Zoom, retry =>
             {
                 Music.Stop();
-                if (retry) Game.SwitchTo(new PlayState(song, true));
-                else { Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState()); }
+                if (retry) Game.SwitchTo(Make(song, true));
+                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState(song.Mod)); }
             });
         }
 
         public override void Draw()
         {
             if (dead) { over.Draw(); return; }
+            if (film != null)
+            {
+                film.Draw();
+                if (paused) pause.Draw();
+                return;
+            }
             foreach (var s in World) s.Draw(Cam);
             if (Hud.Visible)
             {
                 foreach (var s in strums) s.Draw(Hud);
+                foreach (var s in splashes) s.Draw(Hud);
                 for (int i = notes.Count - 1; i >= 0; i--) if (notes[i].IsHold) notes[i].Draw(Hud);
                 for (int i = notes.Count - 1; i >= 0; i--) if (!notes[i].IsHold) notes[i].Draw(Hud);
                 barBack.Draw(Hud);
                 float w = barBack.Width - 8, h = barBack.Height - 8, green = w * Math.Max(0, Math.Min(2, health)) / 2;
                 Util.Rect(Hud, barBack.X + 4, barBack.Y + 4, w - green, h, 0xFF0000, 1);
                 Util.Rect(Hud, barBack.X + 4 + w - green, barBack.Y + 4, green, h, 0x66FF33, 1);
-                score.Value = "Score:" + points;
+                score.Value = "Score:" + points + "  Misses:" + misses + "  Combo:" + combo; score.ScreenCenterX();
                 score.Draw(Hud);
                 iconP1.Draw(Hud); iconP2.Draw(Hud);
-                if (dialogue != null) dialogue.Draw(Hud);
             }
+            if (dialogue != null) dialogue.Draw(Hud);
+            foreach (var t in HudThings) t.Draw(Hud);
             if (white != null) white.Draw(Hud);
             if (paused) pause.Draw();
             if (Botplay) botText.Draw(new Camera());
@@ -710,17 +759,62 @@ namespace FNF
         private int selected;
         private bool done, asking, sure;
 
-        public PauseMenu(Action<int> chosen)
+        private static readonly string[] Main = { "Resume", "Restart Song", "Change Difficulty", "Botplay", "Exit to menu" };
+        private static readonly string[] Cutscene = { "Resume", "Skip Cutscene", "Exit to menu" };
+        private static readonly string[] Difficulties = { "Easy", "Normal", "Hard", "Back" };
+        private readonly bool cutscene;
+        private readonly Text[] info;
+        private string[] names;
+        private float shown;
+
+        public PauseMenu(Song song, Action<int> chosen, bool cutscene = false)
         {
             this.chosen = chosen;
-            Music.Play("assets/music/breakfast.ogg", 0);
-            foreach (var t in new[] { "Resume", "Restart Song", "Botplay", "Exit to menu" })
-                items.Add(new Alphabet(0, 70 * items.Count + 30, t) { IsMenuItem = true });
+            this.cutscene = cutscene;
+            if (!cutscene) Music.Play("assets/music/breakfast.ogg", 0);
+            info = new[] { song.Name, new[] { "EASY", "NORMAL", "HARD" }[song.Difficulty], "Blue balled: " + PlayState.Deaths }
+                .Select((t, i) => new Text(0, 20 + 32 * i, t, 32)).ToArray();
+            foreach (var t in info) t.X = Game.Width - t.Width - 20;
             question.Value = question.Wrap("THIS WILL RESTART THE RUN AND YOU WILL ALSO NOT GET A RECORD FOR COMPLETING WITH BOTPLAY, ARE YOU SURE?", 900);
             question.ScreenCenterX();
             yes.X = Game.Width / 2 - 100 - yes.Width;
             no.X = Game.Width / 2 + 100;
+            Show(cutscene ? Cutscene : Main);
+        }
+
+        private void Show(string[] list)
+        {
+            names = list;
+            items.Clear();
+            foreach (var t in list) items.Add(new Alphabet(0, 70 * items.Count + 30, t) { IsMenuItem = true });
+            selected = 0;
             Move(0);
+        }
+
+        private void Choose()
+        {
+            if (names == Difficulties)
+            {
+                if (selected == 3) { Show(Main); return; }
+                done = true;
+                chosen(4 + selected);
+                return;
+            }
+            switch (names[selected])
+            {
+                case "Change Difficulty": Show(Difficulties); return;
+                case "Botplay":
+                    if (!PlayState.Botplay)
+                    {
+                        asking = true;
+                        sure = false;
+                        Assets.Play("scrollMenu", 0.4f);
+                        return;
+                    }
+                    done = true; chosen(2); return;
+            }
+            done = true;
+            chosen(selected == 0 ? 0 : selected == 1 ? 1 : 3);
         }
 
         private void Ask(float dt)
@@ -750,25 +844,15 @@ namespace FNF
 
         public void Update(float dt)
         {
-            if (!done && Music.Volume < 0.5f) Music.Volume += 0.01f * dt;
+            if (!done && !cutscene && Music.Volume < 0.5f) Music.Volume += 0.01f * dt;
+            shown += dt;
             foreach (var i in items) i.Update(dt);
             if (done) return;
             if (asking) { Ask(dt); return; }
             if (Keys.Pressed(Key.Up)) Move(-1);
             if (Keys.Pressed(Key.Down)) Move(1);
             if (Keys.Pressed(Key.Start)) { done = true; chosen(0); }
-            else if (Keys.Pressed(Key.Accept))
-            {
-                if (selected == 2 && !PlayState.Botplay)
-                {
-                    asking = true;
-                    sure = false;
-                    Assets.Play("scrollMenu", 0.4f);
-                    return;
-                }
-                done = true;
-                chosen(selected);
-            }
+            else if (Keys.Pressed(Key.Accept)) Choose();
         }
 
         public void Draw()
@@ -782,6 +866,11 @@ namespace FNF
                 return;
             }
             foreach (var i in items) i.Draw(cam);
+            for (int i = 0; i < info.Length; i++)
+            {
+                info[i].Alpha = Math.Max(0, Math.Min(1, (shown - 0.3f - 0.2f * i) / 0.4f));
+                info[i].Draw(cam);
+            }
         }
     }
 
@@ -794,12 +883,29 @@ namespace FNF
         private bool music, ending, left;
         private float endTime;
 
-        public GameOver(float x, float y, bool pixel, float zoom, Action<bool> done)
+        private static readonly float[] JeffSeconds =
         {
+            5.29f, 5.20f, 5.00f, 5.99f, 3.79f, 4.13f, 4.37f, 4.16f, 3.59f, 3.86f, 5.52f, 3.34f, 8.43f,
+            4.73f, 4.91f, 2.00f, 4.46f, 7.51f, 5.17f, 5.74f, 3.09f, 4.59f, 3.95f, 4.30f, 8.03f
+        };
+        private readonly int jeff;
+        private float jeffLeft;
+
+        public static int PickJeff()
+        {
+            int n;
+            do n = Util.Int(1, 25); while (!Options.Naughty && new[] { 1, 3, 8, 13, 17, 21 }.Contains(n));
+            return n;
+        }
+        public static string JeffLine(int n) { return "week7/jeffGameover/jeffGameover-" + n; }
+
+        public GameOver(float x, float y, bool pixel, string sheet, int jeff, float zoom, Action<bool> done)
+        {
+            this.jeff = jeff;
             this.done = done;
             suffix = pixel ? "-pixel" : "";
             cam.Zoom = zoom;
-            bf = new Boyfriend(x, y, pixel ? "bf-pixel-dead" : "bf");
+            bf = new Boyfriend(x, y, sheet);
             Assets.Play("fnf_loss_sfx" + suffix);
             Conductor.ChangeBpm(100);
             bf.PlayAnim("firstDeath");
@@ -808,7 +914,13 @@ namespace FNF
         public void Update(float dt)
         {
             if (bf.AnimName == "firstDeath" && bf.CurFrame >= 12 && !cam.Following) cam.Follow(bf.GraphicMidX, bf.GraphicMidY, 0.01f);
-            if (bf.AnimName == "firstDeath" && bf.AnimFinished && !music) { music = true; Music.Play("assets/music/gameOver" + suffix + ".ogg"); }
+            if (bf.AnimName == "firstDeath" && bf.AnimFinished && !music) 
+            {
+                music = true;
+                if (!ending) Music.Play("assets/music/gameOver" + suffix + ".ogg", jeff > 0 ? 0.2f : 1);
+                if (jeff > 0) { Assets.Play(JeffLine(jeff)); jeffLeft = JeffSeconds[jeff - 1]; }
+            }
+            if (jeffLeft > 0 && (jeffLeft -= dt) <= 0 && !ending) Music.Fade(4, 0.2f, 1);
             bf.Update(dt);
             cam.Update(dt);
             if (ending)

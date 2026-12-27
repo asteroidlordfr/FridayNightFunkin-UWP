@@ -13,7 +13,16 @@ namespace FNF
         private XboxPlatform platform;
         private readonly bool[] keys = new bool[(int)Key.Count];
         private State logged;
-        private bool hadController;
+        private bool hadController, wasAway;
+        private readonly Buttons[] padBinds = new Buttons[Binds.Actions * Binds.Slots];
+        private readonly K[] keyBinds = new K[Binds.Actions * Binds.Slots];
+        private int bindsRead = -1;
+        private static readonly Buttons[] Bindable =
+        {
+            Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.DPadLeft, Buttons.DPadDown, Buttons.DPadUp, Buttons.DPadRight,
+            Buttons.LeftShoulder, Buttons.RightShoulder, Buttons.LeftTrigger, Buttons.RightTrigger, Buttons.LeftStick, Buttons.RightStick,
+            Buttons.RightThumbstickLeft, Buttons.RightThumbstickDown, Buttons.RightThumbstickUp, Buttons.RightThumbstickRight
+        };
 
         public Game1()
         {
@@ -76,25 +85,55 @@ namespace FNF
             try { action(); } catch (Exception e) { CrashLog.Error(where, e); throw; }
         }
 
+        private void ReadBinds()
+        {
+            bindsRead = Binds.Version;
+            for (int i = 0; i < padBinds.Length; i++)
+            {
+                Enum.TryParse(Binds.Pad[i], out padBinds[i]);
+                Enum.TryParse(Binds.Keyboard[i], out keyBinds[i]);
+            }
+        }
+
+        private static string Heard(GamePadState g, KeyboardState k)
+        {
+            if (g.IsButtonDown(Buttons.Back) || k.IsKeyDown(K.Escape)) return "";
+            if (Binds.ForPad)
+            {
+                foreach (var b in Bindable) if (g.IsButtonDown(b)) return b.ToString();
+                return null;
+            }
+            foreach (var key in k.GetPressedKeys())
+                if (key != K.None && key != K.Enter && ((int)key < 195 || (int)key > 218) && Enum.IsDefined(typeof(K), key)) return key.ToString();
+            return null;
+        }
+
         private void ReadKeys()
         {
             var g = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular);
             var k = Keyboard.GetState();
             hadController |= g.IsConnected;
-            Keys.ControllerLost = hadController && !g.IsConnected;
-            var s = g.ThumbSticks.Left;
-            bool left = s.X < -0.5f || g.IsButtonDown(Buttons.DPadLeft) || k.IsKeyDown(K.Left);
-            bool down = s.Y < -0.5f || g.IsButtonDown(Buttons.DPadDown) || k.IsKeyDown(K.Down);
-            bool up = s.Y > 0.5f || g.IsButtonDown(Buttons.DPadUp) || k.IsKeyDown(K.Up);
-            bool right = s.X > 0.5f || g.IsButtonDown(Buttons.DPadRight) || k.IsKeyDown(K.Right);
+            bool away = !IsActive || (hadController && !g.IsConnected);
+            if (away != wasAway) Keys.Interrupted = away;
+            wasAway = away;
+            if (Binds.Listening) Binds.Heard(Heard(g, k));
+            if (bindsRead != Binds.Version) ReadBinds();
 
-            keys[(int)Key.NoteLeft] = left || g.IsButtonDown(Buttons.X);
-            keys[(int)Key.NoteDown] = down || g.IsButtonDown(Buttons.A);
-            keys[(int)Key.NoteUp] = up || g.IsButtonDown(Buttons.Y);
-            keys[(int)Key.NoteRight] = right || g.IsButtonDown(Buttons.B);
-            keys[(int)Key.Left] = left; keys[(int)Key.Down] = down; keys[(int)Key.Up] = up; keys[(int)Key.Right] = right;
-            keys[(int)Key.Accept] = g.IsButtonDown(Buttons.A);
-            keys[(int)Key.Back] = g.IsButtonDown(Buttons.B) || k.IsKeyDown(K.Escape);
+            for (int i = 0; i < Binds.Actions; i++)
+            {
+                keys[i] = false;
+                for (int slot = i * 2; slot < i * 2 + 2; slot++)
+                    keys[i] |= (padBinds[slot] != 0 && g.IsButtonDown(padBinds[slot])) || (keyBinds[slot] != K.None && k.IsKeyDown(keyBinds[slot]));
+            }
+            var s = g.ThumbSticks.Left;
+            foreach (int first in new[] { (int)Key.NoteLeft, (int)Key.Left })
+            {
+                keys[first] |= s.X < -0.5f;
+                keys[first + 1] |= s.Y < -0.5f;
+                keys[first + 2] |= s.Y > 0.5f;
+                keys[first + 3] |= s.X > 0.5f;
+            }
+            keys[(int)Key.Back] |= k.IsKeyDown(K.Escape);
             keys[(int)Key.Start] = g.IsButtonDown(Buttons.Start) || k.IsKeyDown(K.Enter);
             Keys.Set(keys);
         }

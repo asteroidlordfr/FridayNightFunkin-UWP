@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace FNF
@@ -17,6 +19,9 @@ namespace FNF
         public double Bpm, Speed;
         public bool NeedsVoices;
         public int Difficulty;
+        public Mod Mod;
+
+        public string Audio { get { return "assets/music/" + (Mod == null ? "" : Mod.Folder) + Name; } }
 
         public string Key { get { return Name.ToLowerInvariant(); } }
 
@@ -25,10 +30,23 @@ namespace FNF
             return song + (difficulty == 0 ? "-easy" : difficulty == 2 ? "-hard" : "");
         }
 
-        public static Song Load(string name, int difficulty)
+        public static Song Load(string name, int difficulty, Mod mod = null)
         {
             string key = name.ToLowerInvariant();
-            string raw = Platform.I.ReadText("assets/data/" + key + "/" + WithDifficulty(key, difficulty) + ".json");
+            var song = Read((mod == null ? key : mod.Folder + key.Replace("-", "")) + "/" + (key == "test" ? key : WithDifficulty(key, difficulty)), difficulty);
+            song.Mod = mod;
+            return song;
+        }
+
+        private static List<double[]> pico;
+        public static List<double[]> PicoNotes()
+        {
+            return pico ?? (pico = Read("stress/picospeaker", 1).Sections.SelectMany(s => s.Notes).OrderBy(n => n[0]).ToList());
+        }
+
+        private static Song Read(string file, int difficulty)
+        {
+            string raw = Platform.I.ReadText("assets/data/" + file + ".json");
             raw = raw.Substring(0, raw.LastIndexOf('}') + 1);
             var j = (JObject)JObject.Parse(raw)["song"];
             var song = new Song
@@ -45,10 +63,16 @@ namespace FNF
                     ChangeBpm = (bool?)s["changeBPM"] ?? false, AltAnim = (bool?)s["altAnim"] ?? false
                 };
                 foreach (var n in s["sectionNotes"])
-                    section.Notes.Add(new[] { (double)n[0], (double)n[1], (double?)n[2] ?? 0 });
+                    section.Notes.Add(new[] { (double)n[0], (double)n[1], (double?)n[2] ?? 0, IsAlt(n) ? 1 : 0 });
                 song.Sections.Add(section);
             }
             return song;
+        }
+
+        private static bool IsAlt(JToken note)
+        {
+            var n = (JArray)note;
+            return n.Count > 3 && n[3].Type == JTokenType.Boolean && (bool)n[3];
         }
     }
 
@@ -84,6 +108,17 @@ namespace FNF
                 Options.Downscroll = (bool?)o["downscroll"] ?? Options.Downscroll;
                 Options.GhostTapping = (bool?)o["ghostTapping"] ?? Options.GhostTapping;
                 Options.Haptics = (bool?)o["haptics"] ?? Options.Haptics;
+                Options.Flashing = (bool?)o["flashing"] ?? Options.Flashing;
+                Options.CameraZoom = (bool?)o["cameraZoom"] ?? Options.CameraZoom;
+                Options.Fps = (bool?)o["fps"] ?? Options.Fps;
+                Options.Splashes = (bool?)o["splashes"] ?? Options.Splashes;
+                Options.Textures = Math.Max(0, Math.Min(2, (int?)o["textures"] ?? 0));
+                if (o["noteColors"] != null) NoteColors.Load(o["noteColors"].ToObject<int[]>());
+                Options.FreeplayCutscenes = (bool?)o["freeplayCutscenes"] ?? Options.FreeplayCutscenes;
+                Options.AutoPause = (bool?)o["autoPause"] ?? Options.AutoPause;
+                Options.Naughty = (bool?)o["naughty"] ?? Options.Naughty;
+                if (o["gamepad"] != null) Binds.Load(o["gamepad"].ToObject<string[]>(), true);
+                if (o["keyboard"] != null) Binds.Load(o["keyboard"].ToObject<string[]>(), false);
             }
             catch (System.Exception e) { Platform.I.Log("Save not read: " + e.Message); }
         }
@@ -97,7 +132,18 @@ namespace FNF
                 {
                     ["downscroll"] = Options.Downscroll,
                     ["ghostTapping"] = Options.GhostTapping,
-                    ["haptics"] = Options.Haptics
+                    ["haptics"] = Options.Haptics,
+                    ["flashing"] = Options.Flashing,
+                    ["cameraZoom"] = Options.CameraZoom,
+                    ["fps"] = Options.Fps,
+                    ["splashes"] = Options.Splashes,
+                    ["textures"] = Options.Textures,
+                    ["noteColors"] = JArray.FromObject(NoteColors.Values),
+                    ["freeplayCutscenes"] = Options.FreeplayCutscenes,
+                    ["autoPause"] = Options.AutoPause,
+                    ["naughty"] = Options.Naughty,
+                    ["gamepad"] = JArray.FromObject(Binds.Pad),
+                    ["keyboard"] = JArray.FromObject(Binds.Keyboard)
                 }
             }.ToString());
         }

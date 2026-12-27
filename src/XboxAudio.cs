@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Xna.Framework.Audio;
@@ -162,6 +163,7 @@ namespace FNF
         private readonly byte[] pcm;
         private readonly int rate, channels;
         private SoundEffect effect;
+        private static readonly List<SoundEffectInstance> playing = new List<SoundEffectInstance>();
 
         public XboxSound(byte[] file)
         {
@@ -188,7 +190,27 @@ namespace FNF
         {
             if (pcm.Length == 0) return;
             if (effect == null) effect = new SoundEffect(pcm, rate, channels == 2 ? AudioChannels.Stereo : AudioChannels.Mono);
-            effect.Play(Math.Max(0, Math.Min(1, volume)), 0, 0);
+            for (int i = playing.Count - 1; i >= 0; i--)
+                if (playing[i].State == SoundState.Stopped) { playing[i].Dispose(); playing.RemoveAt(i); }
+            var sound = effect.CreateInstance();
+            sound.Volume = Math.Max(0, Math.Min(1, volume));
+            sound.Play();
+            playing.Add(sound);
+        }
+
+        public static void PauseAll(bool on)
+        {
+            foreach (var s in playing)
+            {
+                if (on && s.State == SoundState.Playing) s.Pause();
+                else if (!on && s.State == SoundState.Paused) s.Resume();
+            }
+        }
+
+        public static void StopAll()
+        {
+            foreach (var s in playing) { s.Stop(); s.Dispose(); }
+            playing.Clear();
         }
     }
 }

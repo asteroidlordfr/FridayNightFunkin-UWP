@@ -152,11 +152,13 @@ namespace FNF
         private const float SenpaiDiesSeconds = 7.33f;
         private readonly bool skipIntro;
 
-        private bool HasDialogue { get { return StoryMode && !skipIntro && pixel; } }
+        protected bool HasCutscenes { get { return (StoryMode || Options.FreeplayCutscenes || song.Mod != null) && !skipIntro; } }
+        private bool HasDialogue { get { return HasCutscenes && pixel; } }
 
-        private void Intro()
+        protected virtual void Intro()
         {
-            if (StoryMode && !skipIntro && song.Key == "winter-horrorland") { HorrorlandIntro(); return; }
+            if (HasCutscenes && song.Key == "winter-horrorland") { HorrorlandIntro(); return; }
+            if (HasFilm) { TankIntro(); return; }
             if (!HasDialogue) { StartCountdown(); return; }
 
             var lines = Assets.Lines("assets/data/" + song.Key + "/" + song.Key + "Dialogue.txt");
@@ -164,7 +166,7 @@ namespace FNF
             if (song.Key == "thorns") Music.Play("assets/music/LunchboxScary.ogg", 0);
             if (song.Key != "roses") Music.Fade(1, 0, 0.8f); else Assets.Play("ANGRY");
 
-            Action talk = () => dialogue = new DialogueBox(song.Key, lines, () => { dialogue = null; StartCountdown(); });
+            Action talk = () => dialogue = new DialogueBox(song.Key, lines, () => { dialogue = null; Hud.Visible = true; StartCountdown(); });
             if (song.Key == "senpai")
             {
                 var black = new Cover(0);
@@ -178,6 +180,7 @@ namespace FNF
 
         private void ThornsIntro(Action talk)
         {
+            Hud.Visible = false;
             var red = new Cover(0xff1b31);
             World.Add(red);
             After(2.1f, () =>

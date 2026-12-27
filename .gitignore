@@ -12,3 +12,7 @@ assets/*
 assets/images/*
 !assets/images/gen/
 CLEANUP.bat
+ModAssets/
+src/Mods/*
+!src/Mods/Mod.cs
+assets/images/gen/mods.*

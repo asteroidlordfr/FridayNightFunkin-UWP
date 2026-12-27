@@ -7,7 +7,7 @@
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
 ![Stars](https://img.shields.io/github/stars/asteroidlordfr/FridayNightFunkin-UWP?style=flat&color=yellow)
 
-A port of Friday Night Funkin' week 6 (February 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
+A port of Friday Night Funkin' week 7 (April 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
 Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninjamuffin99.
 
 ![Title screen](gitimages/TItleScreen.png)
@@ -27,9 +27,9 @@ Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninj
 There is some subtle QOL changes that weren't in the original build listed below so you can see whats different: 
 - Slightly higher hit window
 - Auto song pause if gamepad is disconnected
-- Opponent icons in Freeplay menu (backported, this was added in April 2021)
+- Settings inspired from Psych Engine
 
-![Freeplay with opponent icons](gitimages/Freeplay.png)
+![Freeplay](gitimages/Freeplay.png)
 
 The chart editor and logging in to Newgrounds are not included in this port.
 
@@ -37,16 +37,18 @@ The chart editor and logging in to Newgrounds are not included in this port.
 This project is AI-assisted, meaning AI was used to assist the code and some is human written.
 This is due to there only being one developer, and I am new to making ports and Xbox stuff in general, so this is all new to me.
 
-
 ## Controls
 
-| Action | Button |
-| --- | --- |
-| Hit notes | Dpad, left joystick or A/B/X/Y |
-| Menus | Dpad or left joystick |
-| Select | A |
-| Back | B |
-| Pause | Menu |
+| Action | Button | Key |
+| --- | --- | --- |
+| Notes | Dpad, left joystick or X/A/Y/B | Arrow keys or WASD |
+| Menus | Dpad or left joystick | Arrow keys or WASD |
+| Select | A | Enter, Space or Z |
+| Back | B | Esc, Backspace or X |
+| Pause | Menu | Enter |
+
+Everything except Pause can be rebound in Options > Controls.
+This port also has support for a USB keyboard, so you can play on a keyboard to get a closer experience to Friday Night Funkin!
 
 ## Building
 
@@ -59,8 +61,8 @@ You need:
 
 Steps:
 
-1. Download the assets from [FunkinCrew/funkin.assets](https://github.com/FunkinCrew/funkin.assets) at commit `17d69edf61d8f5148a34784d1384f92c9f274dea` as a zip
-2. Put `funkin.assets-17d69edf61d8f5148a34784d1384f92c9f274dea.zip` in your Downloads folder but **do not** rename or unzip it
+1. Download the assets from [FunkinCrew/funkin.assets, April 2021](https://github.com/FunkinCrew/funkin.assets/tree/6e5f52f1b4dad2588d64b4af8229a6e90de66ea4) as a zip. (Download it from the commit on the hyperlink)
+2. Put `funkin.assets-6e5f52f1b4dad2588d64b4af8229a6e90de66ea4.zip` in your Downloads folder but **do not** rename or unzip it
 3. Run `BUILD.bat`, it unpacks the assets and builds the game for you.
 
 ## Installation

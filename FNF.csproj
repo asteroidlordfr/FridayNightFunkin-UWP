@@ -44,7 +44,7 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="MonoGame.Framework"><HintPath>lib\MonoGame.Framework.dll</HintPath><Private>True</Private></Reference>
-    <Compile Include="src\*.cs" /><Compile Include="Program.cs" /><Compile Include="CrashLog.cs" />
+    <Compile Include="src\**\*.cs" /><Compile Include="Program.cs" /><Compile Include="CrashLog.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
     <EmbeddedResource Include="Properties\Default.rd.xml" />

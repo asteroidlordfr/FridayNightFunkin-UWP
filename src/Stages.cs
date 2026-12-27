@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace FNF
 {
@@ -26,7 +28,7 @@ namespace FNF
         private float trainTimer, trainSound;
         private int trainCars = 8, trainCooldown;
 
-        private IEnumerable<string> StageImages()
+        protected virtual IEnumerable<string> StageImages()
         {
             switch (stage)
             {
@@ -36,18 +38,21 @@ namespace FNF
                 case "mall": return new[] { "christmas/bgWalls", "christmas/upperBop", "christmas/bgEscalator", "christmas/christmasTree", "christmas/bottomBop", "christmas/fgSnow", "christmas/santa" };
                 case "mallEvil": return new[] { "christmas/evilBG", "christmas/evilTree", "christmas/evilSnow" };
                 case "school": return new[] { "weeb/weebSky", "weeb/weebSchool", "weeb/weebStreet", "weeb/weebTreesBack", "weeb/weebTrees", "weeb/petals", "weeb/bgFreaks" };
+                case "tank": return TankImages.Concat(song.Key == "stress" ? new[] { "tankmanKilled1" } : new string[0]).Select(s => "week7/" + s);
                 case "schoolEvil": return new[] { "weeb/animatedEvilSchool" };
                 default: return new[] { "stageback", "stagefront", "stagecurtains" };
             }
         }
 
-        private Sprite Put(Sprite s) { World.Add(s); return s; }
+        protected Sprite Put(Sprite s) { World.Add(s); return s; }
         private static Sprite Animated(float x, float y, string sheet) { var s = new Sprite(x, y); s.SetAtlas(Assets.Sparrow(sheet)); return s; }
 
-        private void BuildStage()
+        protected virtual void BuildStage()
         {
             switch (stage)
             {
+                case "tank": Tankmanstage(); break;
+
                 case "spooky":
                     halloween = Put(Animated(-200, -100, "halloween_bg"));
                     halloween.AddByPrefix("idle", "halloweem bg0").AddByPrefix("lightning", "halloweem bg lightning strike", 24, false);
@@ -144,6 +149,8 @@ namespace FNF
 
         private void UpdateStage(float dt)
         {
+            if (stage == "tank") TankMovement(dt);
+            foreach (var l in lights) l.Alpha = Math.Max(0, l.Alpha - dt * 1.5f * (float)Conductor.Crochet / 1000);
             if (!trainMoving) return;
             trainSound += dt;
             trainTimer += dt;
@@ -176,6 +183,7 @@ namespace FNF
         {
             switch (stage)
             {
+                case "tank": TankBeat(); break;
                 case "school": girls.Dance(); break;
                 case "mall":
                     upperBoppers.Play("bop", true); bottomBoppers.Play("bop", true); santa.Play("idle", true);
@@ -194,7 +202,7 @@ namespace FNF
                     if (!trainMoving) trainCooldown++;
                     if (TotalBeats % 4 == 0)
                     {
-                        foreach (var l in lights) l.Visible = false;
+                        foreach (var l in lights) { l.Visible = false; l.Alpha = 1; }
                         lights[Util.Int(0, 4)].Visible = true;
                     }
                     if (TotalBeats % 8 == 4 && Util.Chance(30) && !trainMoving && trainCooldown > 8)

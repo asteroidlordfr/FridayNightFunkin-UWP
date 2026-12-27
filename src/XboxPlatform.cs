@@ -34,12 +34,15 @@ namespace FNF
             }
         }
 
-        public override byte[] DecodeImage(string path, out int width, out int height)
+        public override byte[] DecodeImage(string path, out int width, out int height) { return DecodeImage(ReadAll(path), out width, out height); }
+        public override void Refresh(object texture, byte[] pixels) { ((Texture2D)texture).SetData(pixels); }
+
+        public override byte[] DecodeImage(byte[] file, out int width, out int height)
         {
             int w = 0, h = 0;
             var pixels = Task.Run(async () =>
             {
-                using (var memory = new MemoryStream(ReadAll(path)))
+                using (var memory = new MemoryStream(file))
                 {
                     var decoder = await BitmapDecoder.CreateAsync(memory.AsRandomAccessStream());
                     w = (int)decoder.PixelWidth; h = (int)decoder.PixelHeight;
@@ -73,7 +76,7 @@ namespace FNF
         public void EndFrame() { if (open) batch.End(); open = false; }
 
         public override void Draw(object texture, float x, float y, float scaleX, float scaleY, int sx, int sy, int sw, int sh,
-                                  bool flipX, bool flipY, float r, float g, float b, float a, bool smooth)
+                                  bool flipX, bool flipY, float r, float g, float b, float a, bool smooth, float angle = 0)
         {
             if (open && smooth != smoothNow) EndFrame();
             if (!open)
@@ -82,12 +85,15 @@ namespace FNF
                 open = true; smoothNow = smooth;
             }
             batch.Draw((Texture2D)texture, new Vector2(left + x * scale, top + y * scale), new Rectangle(sx, sy, sw, sh), new Color(r, g, b, a),
-                       0f, Vector2.Zero, new Vector2(scaleX * scale, scaleY * scale), (flipX ? SpriteEffects.FlipHorizontally : 0) | (flipY ? SpriteEffects.FlipVertically : 0), 0f);
+                       angle, Vector2.Zero, new Vector2(scaleX * scale, scaleY * scale), (flipX ? SpriteEffects.FlipHorizontally : 0) | (flipY ? SpriteEffects.FlipVertically : 0), 0f);
         }
 
         public override ISong OpenSong(string inst, string voices) { return new XboxSong(ReadAll(inst), voices == null ? null : ReadAll(voices)); }
+        public override IVideo OpenVideo(string path) { return new XboxVideo(device, path); }
         public override object DecodeSound(string path) { return new XboxSound(ReadAll(path)); }
         public override void PlaySound(object sound, float volume) { ((XboxSound)sound).Play(volume); }
+        public override void PauseSounds(bool on) { XboxSound.PauseAll(on); }
+        public override void StopSounds() { XboxSound.StopAll(); }
 
         private static string SavePath { get { return Path.Combine(ApplicationData.Current.LocalFolder.Path, "save.json"); } }
         public override string LoadSave() { return File.Exists(SavePath) ? File.ReadAllText(SavePath) : ""; }

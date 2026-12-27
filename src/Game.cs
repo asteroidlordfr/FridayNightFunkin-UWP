@@ -11,13 +11,13 @@ namespace FNF
     {
         private static bool[] now = new bool[(int)Key.Count], before = new bool[(int)Key.Count];
         public static bool Locked;
-        public static bool ControllerLost;
+        public static bool Interrupted;
 
         public static void Set(bool[] state) { var t = before; before = now; now = t; Array.Copy(state, now, now.Length); }
         public static bool Held(Key k) { return !Locked && now[(int)k]; }
         public static bool Pressed(Key k) { return !Locked && now[(int)k] && !before[(int)k]; }
         public static bool Released(Key k) { return !now[(int)k] && before[(int)k]; }
-        public static bool Any { get { return Pressed(Key.Accept) || Pressed(Key.Start); } }
+        public static bool Any { get { return Pressed(Key.Accept); } }
     }
 
     public static class Music
@@ -41,6 +41,8 @@ namespace FNF
         public static void Menu(float vol = 1) { Play("assets/music/freakyMenu.ogg", vol); }
 
         public static void Fade(float seconds, float from, float to) { Volume = from; fadeTo = to; fadeSpeed = (to - from) / seconds; }
+
+        public static void Pause(bool on) { if (song == null) return; if (on) song.Pause(); else song.Resume(); }
 
         public static void Stop()
         {
@@ -176,7 +178,7 @@ namespace FNF
         private static Task loading;
         private static float loadTime;
 
-        private class Decoded { public string Name; public byte[] Pixels; public int W, H; }
+        private class Decoded { public string Name; public byte[] Pixels; public int W, H, Shrink; }
         private static readonly Queue<Decoded> decoded = new Queue<Decoded>();
 
         public static void Start(State first)
@@ -207,7 +209,7 @@ namespace FNF
                 foreach (var n in missing)
                 {
                     var d = new Decoded { Name = n };
-                    d.Pixels = Platform.I.DecodeImage("assets/images/" + n + ".png", out d.W, out d.H);
+                    d.Pixels = Assets.Decode(n, out d.W, out d.H, out d.Shrink);
                     while (true)
                     {
                         lock (decoded) if (decoded.Count < 1) { decoded.Enqueue(d); break; }
@@ -233,7 +235,7 @@ namespace FNF
                 loadTime += dt;
                 Decoded d = null;
                 lock (decoded) if (decoded.Count > 0) d = decoded.Dequeue();
-                if (d != null) { Assets.Add(d.Name, d.Pixels, d.W, d.H); return; }
+                if (d != null) { Assets.Add(d.Name, d.Pixels, d.W, d.H, d.Shrink); return; }
                 if (!loading.IsCompleted) return;
                 if (loading.IsFaulted) throw new Exception("Loading failed: " + loading.Exception.InnerException, loading.Exception.InnerException);
                 lock (decoded) if (decoded.Count > 0) return;
@@ -254,6 +256,22 @@ namespace FNF
             if (Current != null) Current.Draw();
             if (phase == 2 && loadTime > 0.5f) new Text(20, Height - 44, "LOADING...", 24) { Alpha = 0.7f }.Draw(new Camera());
             if (phase == 1 || phase == 3) DrawWipe();
+            if (Options.Fps) DrawFps();
+        }
+
+        private static readonly System.Diagnostics.Stopwatch second = System.Diagnostics.Stopwatch.StartNew();
+        private static int framesDrawn, fps;
+
+        private static void DrawFps()
+        {
+            framesDrawn++;
+            if (second.ElapsedMilliseconds >= 1000)
+            {
+                fps = (int)Math.Round(framesDrawn * 1000.0 / second.ElapsedMilliseconds);
+                framesDrawn = 0;
+                second.Restart();
+            }
+            new Text(10, 3, "FPS: " + fps, 16, true).Draw(new Camera());
         }
 
         private static void DrawWipe()

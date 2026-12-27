@@ -10,14 +10,14 @@
 A port of Friday Night Funkin' week 7 (April 2021) to Xbox UWP. Tested on an Xbox One S but has untested Xbox Series X|S support aswell.
 Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninjamuffin99.
 
-![Title screen](gitimages/TItleScreenv2.png)
+![Title screen](gitimages/TItleScreen.png)
 
 </div>
 
 
 <p>
-  <img src="gitimages/MainMenu.png?v=2" alt="Main menu" width="49%">
-  <img src="gitimages/StoryMode.png?v=2" alt="Story mode" width="49%">
+  <img src="gitimages/MainMenuv2.png?" alt="Main menu" width="49%">
+  <img src="gitimages/StoryMode.png?" alt="Story mode" width="49%">
 </p>
 
 ---

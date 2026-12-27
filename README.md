@@ -69,7 +69,7 @@ Steps:
 
 After you have a compiled version of the project, follow the steps below:
 - Boot your Xbox in Developer Mode and open the Xbox Device Portal IP in your browser that can be found in your Dev Home
-- On the Xbox Device Portal, go to "Home" and under "My games & apps" press the ``Add`` button, select the compiled ``.msix.`` on the first page and press next.
+- On the Xbox Device Portal, go to "Home" and under "My games & apps" press the ``Add`` button, select the compiled ``.msix`` on the first page and press next.
 - On the Dependencies page, add the appx files in ``\Dependencies\x64`` in your build, press Deploy and start playing!
 
 **Make sure in your Xbox Dev Home you set the game type from "App" to "Game" to ensure that it shows up in your games, and so the game can get more memory to prevent crashes and jittering.**

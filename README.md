@@ -16,8 +16,8 @@ Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninj
 
 
 <p>
-  <img src="gitimages/MainMenu.png" alt="Main menu" width="49%">
-  <img src="gitimages/StoryMode.png" alt="Story mode" width="49%">
+  <img src="gitimages/MainMenu.png?v=2" alt="Main menu" width="49%">
+  <img src="gitimages/StoryMode.png?v=2" alt="Story mode" width="49%">
 </p>
 
 ---

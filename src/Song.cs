@@ -36,14 +36,21 @@ namespace FNF
 
         public string Mix = "";
         public string Id { get { return Mix == "" ? Key : Key + "@" + Mix; } }
-        private string End { get { return Variation(Difficulty, Mix); } }
+        public string End { get { return EndOf(Key, Difficulty, Mix); } }
         public string OtherInst;
-        public string Inst { get { return OtherInst ?? "assets/songs/" + Key + "/Inst" + End + ".ogg"; } }
-        public string PlayerVoices { get { return Voices(Player); } }
-        public string OpponentVoices { get { return Voices(Opponent); } }
+        public string Inst { get { return OtherInst ?? InstOf(Id, Difficulty); } }
+        public string PlayerVoices { get { return Voices(Player, "playerVocals"); } }
+        public string OpponentVoices { get { return Voices(Opponent, "opponentVocals"); } }
 
-        private string Voices(string who)
+        private string Voices(string who, string list)
         {
+            var named = About(Id, Difficulty)["playData"]["characters"][list] as JArray;
+            if (named != null)
+                foreach (var n in named)
+                {
+                    string path = "assets/songs/" + Key + "/Voices-" + (string)n + End + ".ogg";
+                    if (Platform.I.Has(path)) return path;
+                }
             while (true)
             {
                 string path = "assets/songs/" + Key + "/Voices-" + who + End + ".ogg";
@@ -59,7 +66,7 @@ namespace FNF
             return song + (difficulty == 1 ? "" : "-" + Difficulties[difficulty]);
         }
 
-        public static void Reset() { about.Clear(); pico = null; }
+        public static void Reset() { about.Clear(); filled.Clear(); pico = null; }
         public static string PlayerOf(string id) { return (string)About(id)["playData"]["characters"]["player"] ?? "bf"; }
         public static double BpmOf(string id, int difficulty) { return (double?)About(id, difficulty)["timeChanges"][0]["bpm"] ?? 100; }
 
@@ -75,21 +82,45 @@ namespace FNF
         private static JObject About(string id, int difficulty = 1)
         {
             JObject j;
-            string key = id, end = Variation(difficulty, MixOf(ref key));
+            string key = id, mix = MixOf(ref key), end = EndOf(key, difficulty, mix);
             if (about.TryGetValue(key + end, out j)) return j;
             string path = "songs/" + key + "/" + key + "-metadata" + end;
             return about[key + end] = Platform.I.Has("assets/data/" + path + ".json") ? Library.Json(path) : OldSong.About(key);
         }
 
-        public static string Variation(int difficulty, string mix = "") { return mix != "" ? "-" + mix : difficulty > 2 ? "-erect" : ""; }
-        public static string InstOf(string id, int difficulty) { string mix = MixOf(ref id); return "assets/songs/" + id + "/Inst" + Variation(difficulty, mix) + ".ogg"; }
+        private static readonly Dictionary<string, bool> filled = new Dictionary<string, bool>();
+
+        private static string EndOf(string key, int difficulty, string mix)
+        {
+            if (mix != "") return "-" + mix;
+            string path = "assets/data/songs/" + key + "/" + key;
+            return difficulty > 2 && Platform.I.Has(path + "-metadata-erect.json") && Platform.I.Has(path + "-chart-erect.json") ? "-erect" : "";
+        }
+
+        private static bool Filled(string key, string end, int difficulty)
+        {
+            bool full;
+            string path = "songs/" + key + "/" + key + "-chart" + end, name = path + ":" + difficulty;
+            if (filled.TryGetValue(name, out full)) return full;
+            var notes = Platform.I.Has("assets/data/" + path + ".json") ? Library.Json(path)["notes"][Difficulties[difficulty]] : null;
+            return filled[name] = notes != null && notes.HasValues;
+        }
+
+        public static string InstOf(string id, int difficulty)
+        {
+            string key = id, mix = MixOf(ref key), start = "assets/songs/" + key + "/Inst", path = start + EndOf(key, difficulty, mix) + ".ogg";
+            if (Platform.I.Has(path)) return path;
+            string named = (string)About(id, difficulty)["playData"]["characters"]["instrumental"];
+            return start + (string.IsNullOrEmpty(named) ? "" : "-" + named) + ".ogg";
+        }
 
         public static bool HasDifficulty(string id, int difficulty)
         {
-            string key = id, mix = MixOf(ref key);
-            if (difficulty > 2 && (mix != "" || !Platform.I.Has(InstOf(id, difficulty)) || !Platform.I.Has("assets/data/songs/" + key + "/" + key + "-chart-erect.json") || !Platform.I.Has("assets/data/songs/" + key + "/" + key + "-metadata-erect.json"))) return false;
+            string key = id, mix = MixOf(ref key), end = EndOf(key, difficulty, mix);
             var list = About(id, difficulty)["playData"]["difficulties"];
-            return list == null || !list.Any() ? difficulty < 3 : list.Any(d => (string)d == Difficulties[difficulty]);
+            if (list == null || !list.Any()) return difficulty < 3;
+            if (!list.Any(d => (string)d == Difficulties[difficulty])) return false;
+            return difficulty < 3 || Platform.I.Has(InstOf(id, difficulty)) && (end == "-erect" || Filled(key, end, difficulty));
         }
 
         public static IEnumerable<string> Mixes(string key)
@@ -130,20 +161,25 @@ namespace FNF
 
         public static Song Load(string id, int difficulty)
         {
-            string key = id, mix = MixOf(ref key), end = Variation(difficulty, mix);
+            string key = id, mix = MixOf(ref key), end = EndOf(key, difficulty, mix);
             var data = About(id, difficulty);
             var play = data["playData"];
             var who = play["characters"];
             string path = "songs/" + key + "/" + key + "-chart" + end;
             var chart = Platform.I.Has("assets/data/" + path + ".json") ? Library.Json(path) : OldSong.Chart(key);
             string level = Difficulties[difficulty];
-            if (chart["notes"][level] == null) level = ((JObject)chart["notes"]).Properties().First().Name;
+            var charts = (JObject)chart["notes"];
+            if (charts[level] == null || !charts[level].HasValues)
+            {
+                var listed = play["difficulties"] == null ? new List<string>() : play["difficulties"].Select(d => (string)d).ToList();
+                level = charts.Properties().OrderBy(p => p.Value.HasValues ? listed.Contains(p.Name) ? 0 : 1 : 2).First().Name;
+            }
             var speed = chart["scrollSpeed"];
             var song = new Song
             {
                 Key = key, Mix = mix, Name = (string)data["songName"], Stage = (string)play["stage"], Pixel = (string)play["noteStyle"] == "pixel", Difficulty = difficulty,
                 Player = (string)who["player"] ?? "bf", Opponent = (string)who["opponent"] ?? "dad", Girlfriend = (string)who["girlfriend"],
-                Speed = (double?)speed[level] ?? (double?)speed["default"] ?? 1, Notes = ReadNotes(chart["notes"][level])
+                Speed = (double?)speed[level] ?? (double?)speed["default"] ?? 1, Notes = ReadNotes(charts[level])
             };
             foreach (var t in data["timeChanges"]) song.Tempo.Add(new[] { Math.Max(0, (double)t["t"]), (double)t["bpm"] });
             foreach (var e in chart["events"]) song.Events.Add(new SongEvent { Time = (double)e["t"], Name = (string)e["e"], Value = e["v"] });

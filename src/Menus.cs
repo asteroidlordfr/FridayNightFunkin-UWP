@@ -219,14 +219,14 @@ namespace FNF
 
     public class StoryMenuState : State
     {
-        private static readonly string[] Difficulties = { "easy", "normal", "hard" };
-        private static List<Level> Weeks { get { return Library.Levels; } }
+        private static readonly string[] Difficulties = { "easy", "normal", "hard", "erect", "nightmare" };
+        private readonly List<Level> Weeks = Library.Levels.Where(l => l.Visible).ToList();
 
-        private static int week, difficulty = 1;
+        private static int week, difficulty = 1, wanted = 1;
         private readonly List<Sprite> weekPictures = new List<Sprite>();
         private readonly List<float> tops = new List<float>();
         private readonly List<Sprite> characters = new List<Sprite>();
-        private readonly Sprite[] levels = new Sprite[3];
+        private readonly Sprite[] levels = new Sprite[5];
         private Sprite left, right, level;
         private bool danceRight;
         private Text scoreText, title, tracks;
@@ -260,13 +260,32 @@ namespace FNF
             left = Arrow(870, "left");
             right = Arrow(1245, "right");
             right.X -= Math.Max(0, right.X + right.Width - Game.Width + 8);
-            for (int i = 0; i < 3; i++) levels[i] = new Sprite(0, 490, "storymenu/difficulties/" + Difficulties[i]);
+            for (int i = 0; i < 5; i++)
+            {
+                string image = "storymenu/difficulties/" + Difficulties[i];
+                levels[i] = new Sprite(0, 490);
+                if (Platform.I.Has("assets/images/" + image + ".xml"))
+                {
+                    levels[i].SetAtlas(Assets.Sparrow(image));
+                    levels[i].AddByPrefix("idle", "idle0");
+                    if (Options.Flashing) levels[i].Play("idle");
+                }
+                else levels[i].Load(image);
+            }
             foreach (var l in levels) l.X = (left.X + left.Width + right.X - l.Width) / 2;
             scoreText = new Text(10, 10, "", 32);
             title = new Text(0, 10, "", 32) { Alpha = 0.7f };
             tracks = new Text(0, 500, "", 32) { Center = true, Color = 0xe55777 };
             ShowWeek();
+            FitDifficulty();
             ShowDifficulty();
+        }
+
+        private void FitDifficulty()
+        {
+            var list = Weeks[week].Difficulties;
+            difficulty = list.Contains(wanted) ? wanted : list.Any(d => d < wanted) ? list.Last(d => d < wanted) : list[0];
+            left.Visible = right.Visible = list.Count > 1;
         }
 
         private static Sprite Arrow(float x, string side)
@@ -305,8 +324,9 @@ namespace FNF
 
         private void ShowDifficulty()
         {
-            level = levels[difficulty];
-            Tween(0.07f, Ease.Linear, p => { level.Y = 465 + 25 * p; level.Alpha = p; });
+            var now = level = levels[difficulty];
+            float drop = 25 - (now.Height - levels[1].Height) / 2;
+            Tween(0.07f, Ease.Linear, p => { now.Y = 465 + drop * p; now.Alpha = p; });
         }
 
         public override void Update(float dt)
@@ -326,7 +346,7 @@ namespace FNF
                 w.Update(dt);
             }
             foreach (var c in characters) c.Update(dt);
-            left.Update(dt); right.Update(dt);
+            left.Update(dt); right.Update(dt); level.Update(dt);
             if (flashing) weekPictures[week].Tint((int)((flash += dt) * 20) % 2 == 0 ? 0x33ffffu : 0xffffffu);
             if (chosen) return;
 
@@ -335,13 +355,18 @@ namespace FNF
                 week = (week + (Keys.Pressed(Key.Up) ? -1 : 1) + Weeks.Count) % Weeks.Count;
                 Assets.Play("scrollMenu");
                 ShowWeek();
+                int was = difficulty;
+                FitDifficulty();
+                if (difficulty != was) ShowDifficulty();
             }
             right.Play(Keys.Held(Key.Right) ? "press" : "idle");
             left.Play(Keys.Held(Key.Left) ? "press" : "idle");
             if (Keys.Pressed(Key.Left) || Keys.Pressed(Key.Right))
             {
-                difficulty = (difficulty + (Keys.Pressed(Key.Left) ? 2 : 1)) % 3;
-                ShowDifficulty();
+                var list = Weeks[week].Difficulties;
+                int was = difficulty;
+                wanted = difficulty = list[(list.IndexOf(difficulty) + (Keys.Pressed(Key.Left) ? list.Count - 1 : 1)) % list.Count];
+                if (difficulty != was) ShowDifficulty();
             }
             if (Keys.Pressed(Key.Accept) || Keys.Pressed(Key.Start))
             {
@@ -352,7 +377,8 @@ namespace FNF
                 foreach (var c in characters) c.Play("confirm");
                 PlayState.Playlist = Weeks[week].Songs.ToList();
                 PlayState.StoryMode = true;
-                PlayState.Week = week;
+                PlayState.DropHelp();
+                PlayState.Week = Library.Levels.IndexOf(Weeks[week]);
                 PlayState.CampaignScore = 0;
                 PlayState.Campaign = new Tally();
                 var song = Song.Load(Weeks[week].Songs[0], difficulty);

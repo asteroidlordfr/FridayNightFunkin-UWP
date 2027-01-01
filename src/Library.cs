@@ -79,9 +79,22 @@ namespace FNF
     public class Level
     {
         public string Id, Name, Title;
+        public bool Visible = true;
         public uint Background;
         public string[] Songs;
         public List<LevelProp> Props = new List<LevelProp>();
+        private List<int> difficulties;
+
+        public List<int> Difficulties
+        {
+            get
+            {
+                if (difficulties != null) return difficulties;
+                difficulties = Enumerable.Range(0, 5).Where(d => Songs.All(s => Song.HasDifficulty(s, d))).ToList();
+                if (difficulties.Count == 0) difficulties.Add(1);
+                return difficulties;
+            }
+        }
     }
 
     public static class Library
@@ -198,7 +211,7 @@ namespace FNF
             var j = Json("levels/" + id);
             var level = new Level
             {
-                Id = id, Name = (string)j["name"], Title = Path((string)j["titleAsset"]), Songs = j["songs"].Select(s => (string)s).ToArray(),
+                Id = id, Name = (string)j["name"], Title = Path((string)j["titleAsset"]), Visible = (bool?)j["visible"] ?? true, Songs = j["songs"].Select(s => (string)s).ToArray(),
                 Background = uint.Parse(((string)j["background"] ?? "#F9CF51").TrimStart('#'), NumberStyles.HexNumber)
             };
             foreach (var p in j["props"])

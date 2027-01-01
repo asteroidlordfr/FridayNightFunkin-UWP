@@ -170,6 +170,25 @@ namespace FNF
             return this;
         }
 
+        public void Borrow(Sprite other)
+        {
+            if (other.puppet != null) SetPuppet(other.puppet); else SetAtlas(other.cur != null && other.cur.Sheet != null ? other.cur.Sheet : other.atlas);
+        }
+
+        public List<int> FramesOf(string name)
+        {
+            var a = anims[name];
+            return a.Frames.Select(f => puppet != null ? f.Pose : (a.Sheet ?? atlas).Frames.IndexOf(f)).ToList();
+        }
+
+        public float FpsOf(string name) { return anims[name].Fps; }
+
+        public void AddIfAny(string name, IEnumerable<int> indices, float fps, bool loop)
+        {
+            var f = indices.Where(i => puppet != null || i >= 0 && i < atlas.Frames.Count).Select(i => puppet != null ? new Frame { Pose = i } : atlas.Frames[i]).ToArray();
+            if (f.Length > 0) anims[name] = new Anim { Name = name, Frames = f, Fps = fps, Loop = loop };
+        }
+
         public Sprite AddFrames(string name, int[] indices, float fps = 30, bool loop = true)
         {
             anims[name] = new Anim { Name = name, Frames = indices.Select(i => atlas.Frames[i]).ToArray(), Fps = fps, Loop = loop };

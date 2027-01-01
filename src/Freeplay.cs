@@ -818,6 +818,7 @@ namespace FNF
             Assets.Play("confirmMenu");
             Util.MenuRumble();
             PlayState.StoryMode = false;
+            PlayState.DropHelp();
             var song = Song.Load(capsules[selected].Id, difficulty);
             if (other != "") song.OtherInst = "assets/songs/" + song.Key + "/Inst-" + other + ".ogg";
             After(1, () => { Music.Stop(); Game.SwitchTo(new PlayState(song)); });

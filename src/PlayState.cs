@@ -84,8 +84,10 @@ namespace FNF
         {
             string image = Image(who);
             int size = Assets.Image(image).Height;
-            SetAtlas(Assets.Grid(image, size, size));
-            AddFrames("icon", new[] { 0, 1 }, 0, false);
+            var sheet = Assets.Grid(image, size, size);
+            if (sheet.Frames.Count == 0) sheet = Assets.Single(image);
+            SetAtlas(sheet);
+            AddFrames("icon", new[] { 0, Math.Min(1, sheet.Frames.Count - 1) }, 0, false);
             Play("icon");
             FlipX = isPlayer;
             Smooth = size >= 100;
@@ -125,6 +127,8 @@ namespace FNF
         private double position = -5000;
         protected bool paused;
         public static bool Practice;
+        private static string lastId;
+        public static void DropHelp() { Botplay = Practice = false; }
         private Climb climb;
         private bool dead, usedBot, exploded;
         private Text botText;
@@ -189,6 +193,8 @@ namespace FNF
 
         public override void Create()
         {
+            if (lastId != song.Id) DropHelp();
+            lastId = song.Id;
             Conductor.Follow(song.Tempo);
             Cam.Zoom = defaultZoom;
 
@@ -325,8 +331,15 @@ namespace FNF
             while (nextEvent < song.Events.Count && song.Events[nextEvent].Time <= position) Run(song.Events[nextEvent++]);
         }
 
+        private static string Curve(SongEvent e)
+        {
+            string ease = e.Text("ease") ?? "linear", way = e.Text("easeDir") ?? "";
+            return ease == "linear" || ease == "INSTANT" || ease == "CLASSIC" || ease.EndsWith("In") || ease.EndsWith("Out") ? ease : ease + way;
+        }
+
         private void Run(SongEvent e)
         {
+            if (RunScripted(e)) return;
             switch (e.Name)
             {
                 case "FocusCamera":
@@ -338,13 +351,13 @@ namespace FNF
                     if (e.Text("ease") == "INSTANT") Cam.FocusOn(Cam.TargetX, Cam.TargetY);
                     break;
                 case "ZoomCamera":
-                    string ease = e.Text("ease") ?? "linear";
+                    string ease = Curve(e);
                     float to = e.Number("zoom", 1) * (e.Text("mode") == "direct" ? 1 : defaultZoom);
                     ZoomTo(to, ease == "INSTANT" ? 0 : e.Number("duration", 4) * (float)Conductor.StepCrochet / 1000, Ease.Named(ease));
                     break;
                 case "ScrollSpeed":
                     float was = (float)song.Speed, goal = e.Number("scroll", 1) * (e.Value["absolute"] != null && (bool)e.Value["absolute"] ? 1 : (float)firstSpeed);
-                    string curve = e.Text("ease") ?? "linear";
+                    string curve = Curve(e);
                     if (curve == "INSTANT") { song.Speed = goal; break; }
                     Tween(Math.Max(0.001f, e.Number("duration", 4) * (float)Conductor.StepCrochet / 1000), Ease.Named(curve), p => song.Speed = was + (goal - was) * p);
                     break;
@@ -823,7 +836,7 @@ namespace FNF
             artist = "Artist: " + Song.ArtistOf(song.Id, song.Difficulty);
             charter = "Charter: " + Song.CharterOf(song.Id, song.Difficulty);
             info = new[] { song.Name, artist, "Difficulty: " + Levels[song.Difficulty], PlayState.Deaths + " Blue Balls", "PRACTICE MODE" }.Select((t, i) => new Text(0, 15 + 32 * i, t, 32)).ToArray();
-            for (int d = 0; d < (PlayState.StoryMode ? 3 : 5); d++) if (Song.HasDifficulty(song.Id, d)) choices.Add(d);
+            for (int d = 0; d < 5; d++) if (PlayState.StoryMode ? Library.Levels[PlayState.Week].Difficulties.Contains(d) : Song.HasDifficulty(song.Id, d)) choices.Add(d);
             difficulties = choices.Select(d => Levels[d]).Concat(new[] { "Back" }).ToArray();
             question.Value = question.Wrap("THIS WILL RESTART THE RUN AND YOU WILL ALSO NOT GET A RECORD FOR COMPLETING WITH BOTPLAY, ARE YOU SURE?", 900);
             question.ScreenCenterX();

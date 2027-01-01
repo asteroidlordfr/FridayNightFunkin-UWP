@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 
 namespace FNF
 {
     public partial class PlayState
     {
         private readonly List<Instance> modules = new List<Instance>();
+        private readonly Dictionary<string, Instance> eventScripts = new Dictionary<string, Instance>();
         private readonly List<object> extras = new List<object>();
         private readonly List<SoundObj> sounds = new List<SoundObj>();
         private Instance songScript, stageScript;
@@ -62,6 +64,8 @@ namespace FNF
             stageScript = Attach("Stage", stage, stageObj);
             songScript = Attach("Song", song.Key, null);
             foreach (var c in Script.Classes.Values.Where(c => c.Root == "Module")) Safely(() => modules.Add(Script.Make(c.Name)));
+            foreach (var c in Script.Classes.Values.Where(c => c.Root == "SongEvent" || c.Root == "ScriptedSongEvent"))
+                Safely(() => { var i = Script.Make(c.Name); eventScripts[Script.Str(i.Get("id"))] = i; });
             Ask(stageScript, "buildStage");
             foreach (var p in props) Ask(stageScript, "addProp", p.Value.Script, p.Key);
             Fire(stageScript, "onCreate", Event());
@@ -150,9 +154,44 @@ namespace FNF
         private void TellNote(string name, Note n)
         {
             if (!Scripted) return;
-            double dir = n.Dir;
-            var data = new Bag().With("getMustHitNote", (Fn)(a => n.MustPress)).With("getDirection", (Fn)(a => dir)).With("data", dir).With("kind", n.Kind).With("time", n.Time);
-            Tell(name, Event("note", new Bag().With("noteData", data).With("direction", dir).With("noteDirection", dir).With("kind", n.Kind).With("strumTime", n.Time)).With("comboCount", (double)combo));
+            double dir = n.Dir, side = n.MustPress ? 0 : 1;
+            var data = new Bag().With("getMustHitNote", (Fn)(a => n.MustPress)).With("getDirection", (Fn)(a => dir)).With("getStrumlineIndex", (Fn)(a => side)).With("data", dir + side * 4).With("kind", n.Kind).With("time", n.Time);
+            Tell(name, Event("note", new Bag().With("noteData", data).With("direction", dir).With("noteDirection", dir).With("kind", n.Kind).With("strumTime", n.Time).With("isSustainNote", n.IsHold)).With("comboCount", (double)combo));
+        }
+
+        private static object Plain(JToken t)
+        {
+            if (t == null) return null;
+            switch (t.Type)
+            {
+                case JTokenType.Object:
+                    var b = new Bag();
+                    foreach (var p in ((JObject)t).Properties()) b[p.Name] = Plain(p.Value);
+                    return b;
+                case JTokenType.Array: return t.Select(Plain).ToList();
+                case JTokenType.Integer: case JTokenType.Float: return (double)t;
+                case JTokenType.Boolean: return (bool)t;
+                case JTokenType.Null: return null;
+            }
+            return t.ToString();
+        }
+
+        private static Bag Told(SongEvent e)
+        {
+            object value = Plain(e.Value);
+            Func<object[], object> field = a => value is Bag ? ((Bag)value)[Script.Str(a[0])] : null;
+            return Keep("time", e.Time, "eventKind", e.Name, "value", value,
+                        "getDynamic", (Fn)(a => field(a)), "getArray", (Fn)(a => field(a) as List<object>), "getBool", (Fn)(a => field(a) is bool ? field(a) : field(a) is string ? (string)field(a) == "true" : (object)null),
+                        "getInt", (Fn)(a => Parse(field(a), true)), "getFloat", (Fn)(a => Parse(field(a), false)), "getString", (Fn)(a => field(a) == null ? null : Script.Str(field(a))));
+        }
+
+        private bool RunScripted(SongEvent e)
+        {
+            if (Scripted && Tell("onSongEvent", Event("eventData", Told(e)))) return true;
+            Instance own;
+            if (!eventScripts.TryGetValue(e.Name, out own) || !own.Overrides("handleEvent")) return false;
+            Ask(own, "handleEvent", Told(e));
+            return true;
         }
 
         protected override void StepHit(int step)
@@ -267,7 +306,7 @@ namespace FNF
                 case "FlxPoint": return new Point((float)Script.Num(arg(0)), (float)Script.Num(arg(1)));
                 case "FlxRuntimeShader": case "FlxShader": case "ShaderFilter": case "BlurFilter": case "Save": return new Bag();
                 case "FlxCamera": return new CameraObj(this, new Camera(), false);
-                case "SpriteCharacter": case "Module": case "Song": case "Stage": case "Level": return new Bag().With("id", arg(0));
+                case "SpriteCharacter": case "Module": case "SongEvent": case "ScriptedSongEvent": case "Song": case "Stage": case "Level": return new Bag().With("id", arg(0));
             }
             return null;
         }
@@ -474,7 +513,7 @@ namespace FNF
         }
 
         private int runs;
-        private string Mix { get { return song.Mix != "" ? song.Mix : song.Difficulty > 2 ? "erect" : "default"; } }
+        private string Mix { get { return song.Mix != "" ? song.Mix : song.End == "-erect" ? "erect" : "default"; } }
 
         private class TweenObj : Obj
         {

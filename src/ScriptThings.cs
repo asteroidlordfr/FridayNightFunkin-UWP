@@ -46,6 +46,8 @@ namespace FNF
         }
     }
 
+    public class Sheet : Bag { public Sprite Of; }
+
     public class SpriteObj : Thing
     {
         public readonly Sprite S;
@@ -127,7 +129,7 @@ namespace FNF
                 case "cameras": return Where == null ? null : new List<object> { Where };
                 case "camera": return Where;
                 case "animation": case "anim": return new AnimObj(this);
-                case "frames": return new Bag().With("frames", S.SheetFrames.Cast<object>().ToList());
+                case "frames": return new Sheet { Of = S }.With("frames", S.SheetFrames.Cast<object>().ToList());
                 case "numFrames": return (double)S.SheetFrames.Count;
                 case "scrollFactor": return new Point(() => S.ScrollX, () => S.ScrollY, (x, y) => S.Scroll(x, y));
                 case "scale": return new Point(() => S.ScaleX, () => S.ScaleY, (x, y) => { S.ScaleX = x; S.ScaleY = y; });
@@ -158,7 +160,7 @@ namespace FNF
                 case "color": S.Tint((uint)((long)Script.Num(v) & 0xFFFFFF)); return true;
                 case "cameras": Where = v is List<object> && ((List<object>)v).Count > 0 ? ((List<object>)v)[0] : null; return true;
                 case "camera": Where = v; return true;
-                case "frames": if (v is string) Sparrow(v); return true;
+                case "frames": if (v is string) Sparrow(v); else if (v is Sheet) S.Borrow(((Sheet)v).Of); return true;
                 case "frame": if (v is Frame) S.ShowFrame((Frame)v); return true;
                 case "blend": S.Glow = Equals(v, "add") || Equals(v, "screen") || Equals(v, 0.0) || Equals(v, 12.0); S.Darkens = Equals(v, "multiply") || Equals(v, 9.0); return true;
                 case "shader": shader = v; if (v is Fader) ((Fader)v).On.Add(S); return true;
@@ -314,7 +316,10 @@ namespace FNF
                 case "addByIndices":
                     of.S.AddByIndices((string)a[0], (string)a[1], ((List<object>)a[2]).Select(v => (int)Script.Num(v)).ToArray(), (float)Script.Num(arg(4, 30.0)), Script.True(arg(5, true)));
                     return null;
-                case "getByName": return of.S.HasAnim((string)a[0]) ? new Bag().With("name", a[0]) : null;
+                case "getByName": return of.S.HasAnim((string)a[0]) ? new Bag().With("name", a[0]).With("frames", of.S.FramesOf((string)a[0]).Select(i => (object)(double)i).ToList()).With("frameRate", (double)of.S.FpsOf((string)a[0])) : null;
+                case "add":
+                    of.S.AddIfAny((string)a[0], ((List<object>)a[1]).Select(v => (int)Script.Num(v, -1)), (float)Script.Num(arg(2, 30.0)), Script.True(arg(3, true)));
+                    return null;
                 case "exists": return of.S.HasAnim((string)a[0]);
                 case "pause": of.S.PauseAnim(); return null;
                 case "resume": of.S.ResumeAnim(); return null;

@@ -1,6 +1,4 @@
-param([switch]$NoMods)
 $ErrorActionPreference = 'Stop'
-$prefix = if ($NoMods) { 'Release_' } else { '' }
 Set-Location $PSScriptRoot
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -25,7 +23,7 @@ Write-Host "Building version $version"
 
 foreach ($old in 'bin\x64', 'obj\x64') { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 
-$common = @('FNF.csproj', '/p:Configuration=Release', '/p:Platform=x64', '/v:minimal', '/nologo', "/p:NoMods=$NoMods")
+$common = @('FNF.csproj', '/p:Configuration=Release', '/p:Platform=x64', '/v:minimal', '/nologo')
 & $msbuild @common /t:Restore
 if ($LASTEXITCODE) { throw 'Package restore failed.' }
 & $msbuild @common /t:Build /p:GenerateAppxPackageOnBuild=true /p:UapAppxPackageBuildMode=SideloadOnly `
@@ -34,7 +32,7 @@ if ($LASTEXITCODE) { throw 'Build failed.' }
 $runtime = Get-ChildItem ".\AppPackages\FNF_${version}_x64_Test\Dependencies\x64" -Filter '*CoreRuntime*' -ErrorAction SilentlyContinue
 if (-not $runtime) { throw 'The package was made without the .NET runtime, so it would not start on the Xbox.' }
 Write-Host "Includes $($runtime.Name -join ', ')"
-Rename-Item ".\AppPackages\FNF_${version}_x64_Test" "${prefix}FNF_${version}_x64"
-Write-Host "BUILD SUCCEEDED. Package is in AppPackages\${prefix}FNF_${version}_x64"
+Rename-Item ".\AppPackages\FNF_${version}_x64_Test" "Release_FNF_${version}_x64"
+Write-Host "BUILD SUCCEEDED. Package is in AppPackages\Release_FNF_${version}_x64"
 
-Get-ChildItem .\AppPackages -Directory -Filter "${prefix}FNF_*" | Where-Object { $_.Name -notlike "${prefix}FNF_${version}_*" } | Remove-Item -Recurse -Force
+Get-ChildItem .\AppPackages -Directory -Filter '*FNF_*' | Where-Object { $_.Name -ne "Release_FNF_${version}_x64" } | Remove-Item -Recurse -Force

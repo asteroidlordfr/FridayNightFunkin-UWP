@@ -12,7 +12,6 @@ assets/*
 assets/images/*
 !assets/images/gen/
 CLEANUP.bat
-build-release.bat
 ModAssets/
 src/Mods/*
 !src/Mods/Mod.cs

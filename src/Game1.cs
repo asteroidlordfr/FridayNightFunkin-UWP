@@ -157,6 +157,10 @@ namespace FNF
             }
             keys[(int)Key.Back] |= k.IsKeyDown(K.Escape);
             keys[(int)Key.Start] = g.IsButtonDown(Buttons.Start) || k.IsKeyDown(K.Enter);
+            keys[(int)Key.PageLeft] = g.IsButtonDown(Buttons.LeftShoulder) || k.IsKeyDown(K.Q);
+            keys[(int)Key.PageRight] = g.IsButtonDown(Buttons.RightShoulder) || k.IsKeyDown(K.E);
+            keys[(int)Key.Favorite] = g.IsButtonDown(Buttons.Y) || k.IsKeyDown(K.F);
+            keys[(int)Key.Switch] = g.IsButtonDown(Buttons.X) || k.IsKeyDown(K.Tab);
             Keys.Set(keys);
         }
     }

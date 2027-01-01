@@ -23,6 +23,27 @@ Write-Host "Building version $version"
 
 foreach ($old in 'bin\x64', 'obj\x64') { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 
+function Build-Shaders {
+    $out = Join-Path $PSScriptRoot 'assets\shaders'
+    New-Item -ItemType Directory -Force $out | Out-Null
+    $old = @(Get-ChildItem (Join-Path $PSScriptRoot 'shaders') -Filter '*.fx' | Where-Object {
+        $made = Join-Path $out "$($_.BaseName).mgfx"
+        -not (Test-Path $made) -or (Get-Item $made).LastWriteTime -lt $_.LastWriteTime
+    })
+    if (-not $old) { return }
+    $tools = Join-Path $env:LOCALAPPDATA 'fnf-mgfxc'
+    $mgfxc = Join-Path $tools 'mgfxc.exe'
+    if (-not (Test-Path $mgfxc)) { dotnet tool install dotnet-mgfxc --version 3.8.0.1641 --tool-path $tools }
+    $env:DOTNET_ROLL_FORWARD = 'Major'
+    foreach ($fx in $old) {
+        $made = Join-Path $out "$($fx.BaseName).mgfx"
+        & $mgfxc $fx.FullName $made /Profile:DirectX_11
+        if ($LASTEXITCODE) { Remove-Item $made -Force -ErrorAction SilentlyContinue; Write-Host "Shader $($fx.Name) was skipped, the build goes on without it." }
+        else { Write-Host "Shader $($fx.Name) compiled." }
+    }
+}
+try { Build-Shaders } catch { Write-Host "Shaders were skipped: $_" }
+
 $common = @('FNF.csproj', '/p:Configuration=Release', '/p:Platform=x64', '/v:minimal', '/nologo')
 & $msbuild @common /t:Restore
 if ($LASTEXITCODE) { throw 'Package restore failed.' }

@@ -13,7 +13,7 @@ namespace FNF
 
         private readonly byte[] instFile;
         private VorbisReader inst;
-        private readonly Voices voices;
+        private readonly Voices voices, others;
         private readonly int rate, channels;
         private readonly float[] buffer;
         private readonly byte[] pcm = new byte[ChunkFrames * 4];
@@ -25,9 +25,11 @@ namespace FNF
 
         public float Volume { get; set; }
         public float VoiceVolume { get; set; }
+        public float OtherVolume { get; set; }
         public bool Loop { get; set; }
+        public float Level { get; private set; }
 
-        public XboxSong(byte[] instFile, byte[] voiceFile)
+        public XboxSong(byte[] instFile, byte[] voiceFile, byte[] otherFile)
         {
             this.instFile = instFile;
             inst = new VorbisReader(new MemoryStream(instFile), true);
@@ -35,7 +37,8 @@ namespace FNF
             channels = inst.Channels;
             buffer = new float[ChunkFrames * channels];
             if (voiceFile != null) voices = new Voices(new VorbisReader(new MemoryStream(voiceFile), true), rate);
-            Volume = VoiceVolume = 1;
+            if (otherFile != null) others = new Voices(new VorbisReader(new MemoryStream(otherFile), true), rate);
+            Volume = VoiceVolume = OtherVolume = 1;
         }
 
         public void Play(double fromMs)
@@ -63,20 +66,24 @@ namespace FNF
 
         private void Fill()
         {
-            int queue = voices == null ? 12 : 5;
+            int queue = voices == null && others == null ? 12 : 5;
             while (!ended && output.PendingBufferCount < queue)
             {
                 int got = ReadInst();
                 if (got == 0) { ended = true; return; }
+                float loud = 0;
                 for (int f = 0; f < ChunkFrames; f++)
                 {
-                    float left = 0, right = 0;
+                    float left = 0, right = 0, otherLeft = 0, otherRight = 0;
                     if (voices != null) voices.Next(out left, out right);
+                    if (others != null) others.Next(out otherLeft, out otherRight);
                     int i = f * channels;
                     float l = i < got ? buffer[i] : 0, r = i < got ? buffer[i + channels - 1] : 0;
-                    Put(f * 4, (l + left * VoiceVolume) * Volume);
-                    Put(f * 4 + 2, (r + right * VoiceVolume) * Volume);
+                    loud = Math.Max(loud, Math.Abs(l));
+                    Put(f * 4, (l + otherLeft * OtherVolume + left * VoiceVolume) * Volume);
+                    Put(f * 4 + 2, (r + otherRight * OtherVolume + right * VoiceVolume) * Volume);
                 }
+                Level = loud;
                 output.SubmitBuffer(pcm);
                 submitted++;
             }
@@ -112,6 +119,7 @@ namespace FNF
             if (output != null) { output.Stop(); output.Dispose(); }
             inst.Dispose();
             if (voices != null) voices.Dispose();
+            if (others != null) others.Dispose();
         }
 
         private sealed class Voices : IDisposable

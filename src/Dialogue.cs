@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace FNF
 {
@@ -55,15 +56,15 @@ namespace FNF
         public DialogueBox(string song, List<string> lines, Action finished)
         {
             this.song = song; this.lines = lines; this.finished = finished;
-            left = Portrait(-20, "weeb/senpaiPortrait", "Senpai Portrait Enter");
+            left = Portrait(-20, "weeb/senpaiPortrait", "portraitEnter");
             left.ScreenCenterX();
             right = Portrait(0, "weeb/bfPortrait", "Boyfriend portrait enter");
             string prefix = song == "senpai" ? "Text Box Appear" : song == "roses" ? "SENPAI ANGRY IMPACT SPEECH" : "Spirit Textbox spawn";
             if (song == "roses") Assets.Play("ANGRY_TEXT_BOX");
-            if (song == "thorns") { face = new Sprite(320, 170, "weeb/spiritFaceForward").Scroll(0); face.SetSize((int)(face.Width * 6)); face.Smooth = false; }
+            if (song == "thorns") { face = new Sprite(320, 170).Scroll(0); face.SetAtlas(Assets.Sparrow("weeb/spiritFaceForward")); face.SetSize((int)(face.Width * 6)); face.Smooth = false; }
             box = new Sprite(-20, 45).Scroll(0);
             box.SetAtlas(Assets.Sparrow("weeb/pixelUI/dialogueBox-" + BoxName(song)));
-            box.AddByPrefix("open", prefix, 24, false).AddByIndices("normal", prefix, new[] { song == "thorns" ? 11 : 4 }).Play("open");
+            box.AddByPrefix("open", prefix, 24, false).AddByIndices("normal", prefix + " instance 1", new[] { song == "thorns" ? 11 : 4 }).Play("open");
             box.Smooth = false;
             box.Resize(6 * 0.9f);
             box.ScreenCenterX();
@@ -153,15 +154,17 @@ namespace FNF
         private readonly bool skipIntro;
 
         protected bool HasCutscenes { get { return (StoryMode || Options.FreeplayCutscenes) && !skipIntro; } }
-        private bool HasDialogue { get { return HasCutscenes && pixel; } }
+        private bool HasDialogue { get { return HasCutscenes && pixel && (song.Key == "senpai" || song.Key == "roses" || song.Key == "thorns"); } }
 
         protected virtual void Intro()
         {
             if (HasCutscenes && song.Key == "winter-horrorland") { HorrorlandIntro(); return; }
             if (HasFilm) { TankIntro(); return; }
-            if (!HasDialogue) { StartCountdown(); return; }
+            if (!HasDialogue) { BeginCountdown(); return; }
 
-            var lines = Assets.Lines("assets/data/" + song.Key + "/" + song.Key + "Dialogue.txt");
+            string talkFile = song.Key == "roses" && !Options.Naughty ? "roses-censored" : song.Key;
+            var lines = Library.Json("dialogue/conversations/" + talkFile)["dialogue"]
+                .Select(l => (string)l["speaker"] == "bf-pixel" ? ":bf:" + string.Concat(l["text"]) : ":dad:" + string.Concat(l["text"])).ToList();
             if (song.Key == "senpai") Music.Play("assets/music/Lunchbox.ogg", 0);
             if (song.Key == "thorns") Music.Play("assets/music/LunchboxScary.ogg", 0);
             if (song.Key != "roses") Music.Fade(1, 0, 0.8f); else Assets.Play("ANGRY");
@@ -226,6 +229,8 @@ namespace FNF
                 After(0.8f, () =>
                 {
                     Hud.Visible = true;
+                    Cam.TargetX = dad.FocusX;
+                    Cam.TargetY = dad.FocusY;
                     Tween(2.5f, Ease.QuadInOut, p => Cam.Zoom = 1.5f + (defaultZoom - 1.5f) * p, 0, StartCountdown);
                 });
             });

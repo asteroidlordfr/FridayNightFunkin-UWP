@@ -6,13 +6,13 @@ namespace FNF
 {
     public static class Options
     {
-        public static bool Downscroll, GhostTapping, Haptics = true, Flashing = true, CameraZoom = true, AutoPause = true, Splashes = true, Fps, Naughty, FreeplayCutscenes;
-        public static int Textures;
+        public static bool Downscroll, Middlescroll, GhostTapping, Haptics = true, Flashing = true, CameraZoom = true, AutoPause = true, Splashes = true, Fps, Naughty, FreeplayCutscenes;
+        public static int Textures, InputOffset, VisualOffset;
     }
 
     public class OptionsState : State
     {
-        private readonly OptionsPage main, gameplay, visual, preferences, graphics, controls;
+        private readonly OptionsPage main, preferences, extras, controls;
         private readonly ColorsPage colors;
         private OptionsPage page;
         private Sprite bg;
@@ -21,28 +21,23 @@ namespace FNF
         public OptionsState()
         {
             main = new MainPage(this);
-            gameplay = new TogglePage(this, p =>
-            {
-                p.Add("Downscroll", "Moves notes to the bottom and score to the top", () => Options.Downscroll, () => Options.Downscroll = !Options.Downscroll);
-                p.Add("Ghost Tapping", "Pressing when there's no note will not take score", () => Options.GhostTapping, () => Options.GhostTapping = !Options.GhostTapping);
-                p.Add("Controller Haptics", "Adds some vibrations for certain actions", () => Options.Haptics, () => Options.Haptics = !Options.Haptics);
-            });
-            visual = new TogglePage(this, p =>
-            {
-                p.Add("Flashing Menu", "Flashes the background when you pick something in the main menu", () => Options.Flashing, () => Options.Flashing = !Options.Flashing);
-                p.Add("Camera Zooming on Beat", "The camera zooms in time with the song", () => Options.CameraZoom, () => Options.CameraZoom = !Options.CameraZoom);
-            });
             preferences = new TogglePage(this, p =>
             {
-                p.Add("Naughtyness", "Allows every Week 7 game over line", () => Options.Naughty, () => Options.Naughty = !Options.Naughty);
-                p.Add("Cutscenes in Freeplay", "Plays cutscenes and dialogue in Freeplay too", () => Options.FreeplayCutscenes, () => Options.FreeplayCutscenes = !Options.FreeplayCutscenes);
+                p.Add("Naughtyness", "Toggle displaying raunchy content", () => Options.Naughty, () => Options.Naughty = !Options.Naughty);
+                p.Add("Downscroll", "Enable to make notes move downwards", () => Options.Downscroll, () => Options.Downscroll = !Options.Downscroll);
+                p.Add("Middlescroll", "Moves your notes to the middle and hides the opponent's", () => Options.Middlescroll, () => Options.Middlescroll = !Options.Middlescroll);
+                p.Add("Flashing Lights", "Disable to dampen flashing effects", () => Options.Flashing, () => Options.Flashing = !Options.Flashing);
+                p.Add("Camera Zooming on Beat", "Disable to stop the camera bouncing to the song", () => Options.CameraZoom, () => Options.CameraZoom = !Options.CameraZoom);
+                p.Add("Debug Display", "Enable to show FPS", () => Options.Fps, () => Options.Fps = !Options.Fps);
                 p.Add("Auto Pause", "Pauses when you leave the game or the controller disconnects", () => Options.AutoPause, () => Options.AutoPause = !Options.AutoPause);
-                p.Add("Note Splashes", "Shows a splash when you hit a Sick", () => Options.Splashes, () => Options.Splashes = !Options.Splashes);
             });
-            graphics = new TogglePage(this, p =>
+            extras = new TogglePage(this, p =>
             {
+                p.Add("Ghost Tapping", "Pressing when there's no note will not take score", () => Options.GhostTapping, () => Options.GhostTapping = !Options.GhostTapping);
+                p.Add("Controller Haptics", "Adds some vibrations for certain actions", () => Options.Haptics, () => Options.Haptics = !Options.Haptics);
+                p.Add("Note Splashes", "Shows a splash when you hit a Sick", () => Options.Splashes, () => Options.Splashes = !Options.Splashes);
+                p.Add("Cutscenes in Freeplay", "Plays cutscenes and dialogue in Freeplay too", () => Options.FreeplayCutscenes, () => Options.FreeplayCutscenes = !Options.FreeplayCutscenes);
                 p.AddChoice("Texture Quality", "Lower uses less memory and loads smaller pictures", new[] { "High", "Medium", "Low" }, () => Options.Textures, v => Options.Textures = v);
-                p.Add("FPS Counter", "Shows the frame rate in the top left", () => Options.Fps, () => Options.Fps = !Options.Fps);
             });
             controls = new ControlsPage(this);
             colors = new ColorsPage(this);
@@ -56,7 +51,7 @@ namespace FNF
             bg = new Sprite(0, 0, "menuDesat").Resize(1.1f);
             bg.ScreenCenter();
             bg.Tint(0xea71fd);
-            foreach (var p in new[] { main, gameplay, visual, preferences, colors, graphics, controls }) p.Create();
+            foreach (var p in new[] { main, preferences, extras, colors, controls }) p.Create();
             page = main;
         }
 
@@ -65,11 +60,10 @@ namespace FNF
         {
             switch (name)
             {
-                case "Gameplay": page = gameplay; break;
-                case "Visual": page = visual; break;
                 case "Preferences": page = preferences; break;
                 case "Note Colors": page = colors; break;
-                case "Graphics": page = graphics; break;
+                case "Xbox Extras": page = extras; break;
+                case "Input Offsets": leaving = true; Game.SwitchTo(new OffsetsState()); break;
                 case "Controls": page = controls; break;
                 default: Leave(); break;
             }
@@ -125,7 +119,7 @@ namespace FNF
 
     public class MainPage : OptionsPage
     {
-        private static readonly string[] Names = { "Gameplay", "Visual", "Preferences", "Note Colors", "Graphics", "Controls", "Exit" };
+        private static readonly string[] Names = { "Preferences", "Controls", "Input Offsets", "Note Colors", "Xbox Extras", "Exit" };
         private readonly List<Alphabet> items = new List<Alphabet>();
         public MainPage(OptionsState owner) : base(owner) { }
 
@@ -133,7 +127,7 @@ namespace FNF
         {
             foreach (var name in Names)
             {
-                var a = new Alphabet(0, 70 + 85 * items.Count, name);
+                var a = new Alphabet(0, 70 + 100 * items.Count, name);
                 a.ScreenCenterX();
                 items.Add(a);
             }

@@ -99,12 +99,45 @@ namespace FNF
             catch (Exception e) { log.Add(folder + " (" + e.GetType().Name + ")"); }
         }
 
-        private static async Task<bool> Open(Item item)
+        private static async Task<bool> Open(Item item, List<Item> all)
         {
             var zip = new ZipArchive(item.Usb != null ? await item.Usb.OpenStreamForReadAsync() : File.OpenRead(item.Path), ZipArchiveMode.Read);
             if (!Unpacker.Mount(zip)) { zip.Dispose(); return false; }
+            await LoadMods(item, all);
             Remember(item.Name);
             return true;
+        }
+
+        private static async Task LoadMods(Item assets, List<Item> all)
+        {
+            var zips = all.Where(i => i != assets && i != RefreshButton).ToList();
+            try
+            {
+                string folder = Path.Combine(Local, "mods");
+                Directory.CreateDirectory(folder);
+                foreach (var f in Directory.GetFiles(folder, "*.zip")) zips.Add(new Item { Name = Path.GetFileName(f), Path = f });
+            }
+            catch (Exception e) { CrashLog.Error("mods", e); }
+            foreach (var place in new[] { Local, Path.Combine(Local, "mods"), OldInstall }) LoadFolders(place);
+            foreach (var z in zips)
+            {
+                try
+                {
+                    var zip = new ZipArchive(z.Usb != null ? await z.Usb.OpenStreamForReadAsync() : File.OpenRead(z.Path), ZipArchiveMode.Read);
+                    if (!Unpacker.MountMod(zip, z.Name)) zip.Dispose();
+                }
+                catch (Exception e) { CrashLog.Error(z.Name, e); }
+            }
+        }
+
+        private static void LoadFolders(string place)
+        {
+            try
+            {
+                foreach (var d in Directory.GetDirectories(place))
+                    if (Path.GetFileName(d) != "mods") Unpacker.MountModFolder(d);
+            }
+            catch (Exception e) { CrashLog.Write(place + ": " + e.Message); }
         }
 
         private static void Remember(string name)
@@ -154,7 +187,8 @@ namespace FNF
         {
             message = "";
             if (item == RefreshButton) { selected = 0; scan = Task.Run(Scan); return; }
-            opening = Task.Run(() => Open(item));
+            var all = items;
+            opening = Task.Run(() => Open(item, all));
         }
 
         private void FinishOpening()
@@ -179,8 +213,8 @@ namespace FNF
             Write("Selection", 100, 70, 64, Color.White);
             Write("Upload the assets referenced on the README to the LocalState of this app,", 100, 170, 32, Color.LightGray);
             Write("then select them below.", 100, 210, 32, Color.LightGray);
-            Write("Select Week 7", 100, 270, 36, Color.White);
-            Write("Select Week 7", 102, 270, 36, Color.White);
+            Write("Select v0.5.0 assets", 100, 270, 36, Color.White);
+            Write("Select v0.5.0 assets", 102, 270, 36, Color.White);
 
             batch.Draw(white, new Rectangle(100, 330, 1720, Rows * 48 + 20), new Color(40, 40, 46));
             if (items.Count == 1)

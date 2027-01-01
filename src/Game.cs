@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace FNF
 {
-    public enum Key { NoteLeft, NoteDown, NoteUp, NoteRight, Left, Down, Up, Right, Accept, Back, Start, Count }
+    public enum Key { NoteLeft, NoteDown, NoteUp, NoteRight, Left, Down, Up, Right, Accept, Back, Start, PageLeft, PageRight, Favorite, Switch, Count }
 
     public static class Keys
     {
@@ -26,6 +26,7 @@ namespace FNF
         private static Task<ISong> opening;
         private static float volume, fadeTo, fadeSpeed;
         private static bool loop;
+        private static Task<ISong> after;
         public static double Time { get; private set; }
         public static bool Active { get { return song != null || opening != null; } }
 
@@ -38,15 +39,27 @@ namespace FNF
             opening = Task.Run(() => Platform.I.OpenSong(path, null));
         }
 
+        public static void WithIntro(string name, float vol = 1)
+        {
+            string intro = "assets/music/" + name + "/" + name + "-intro.ogg", main = "assets/music/" + name + ".ogg";
+            if (!Platform.I.Has(intro)) { Play(main, vol); return; }
+            Play(intro, vol, false);
+            after = Task.Run(() => Platform.I.OpenSong(main, null));
+        }
+
         public static void Menu(float vol = 1) { Play("assets/music/freakyMenu.ogg", vol); }
 
         public static void Fade(float seconds, float from, float to) { Volume = from; fadeTo = to; fadeSpeed = (to - from) / seconds; }
 
         public static void Pause(bool on) { if (song == null) return; if (on) song.Pause(); else song.Resume(); }
 
+        private static void Drop(Task<ISong> t) { if (t != null) t.ContinueWith(x => { if (x.Status == TaskStatus.RanToCompletion) x.Result.Dispose(); }); }
+
         public static void Stop()
         {
-            if (opening != null) opening.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Dispose(); });
+            Drop(after);
+            after = null;
+            Drop(opening);
             opening = null;
             if (song != null) song.Dispose();
             song = null; Time = 0; fadeSpeed = 0;
@@ -68,6 +81,12 @@ namespace FNF
                 song.Volume = volume;
             }
             Time = song.Update();
+            if (after == null || !song.Finished) return;
+            song.Dispose();
+            song = null;
+            opening = after;
+            after = null;
+            loop = true;
         }
     }
 
@@ -149,6 +168,18 @@ namespace FNF
         private void CountBeats()
         {
             double pos = Conductor.SongPosition;
+            if (Conductor.Mapped)
+            {
+                CurStep = (int)Math.Floor(Conductor.StepAt(pos));
+                CurBeat = (int)Math.Floor(CurStep / 4.0);
+                while (TotalSteps < CurStep)
+                {
+                    TotalSteps++;
+                    StepHit(TotalSteps);
+                    if (TotalSteps % 4 == 0) { TotalBeats++; BeatHit(); }
+                }
+                return;
+            }
             if (pos > lastStep + Conductor.StepCrochet) StepHit();
             CurStep = (int)Math.Floor(pos / Conductor.StepCrochet);
             CurBeat = (int)Math.Floor(CurStep / 4.0 + 0.5);
@@ -166,6 +197,7 @@ namespace FNF
             if (TotalSteps % 4 == 0) { TotalBeats++; BeatHit(); }
         }
         protected virtual void BeatHit() { }
+        protected virtual void StepHit(int step) { }
     }
 
     public static class Game
@@ -176,7 +208,7 @@ namespace FNF
         private static float wipe;
         private static int phase;
         private static Task loading;
-        private static float loadTime;
+        private static float loadTime, loadingAlpha;
 
         private class Decoded { public string Name; public byte[] Pixels; public int W, H, Shrink; }
         private static readonly Queue<Decoded> decoded = new Queue<Decoded>();
@@ -184,6 +216,8 @@ namespace FNF
         public static void Start(State first)
         {
             Save.Load();
+            foreach (var m in Unpacker.Mods) m.On = !Save.ModsOff.Contains(m.Id);
+            Unpacker.Apply();
             Assets.PreloadSounds();
             next = first; wipe = 1;
             BeginLoading();
@@ -191,8 +225,15 @@ namespace FNF
 
         public static void SwitchTo(State state)
         {
-            if (phase == 1 || phase == 2) return;
+            if (phase == 1 || phase == 2 || Stickers.Covering) return;
             next = state; phase = 1; Keys.Locked = true;
+        }
+
+        public static void StickTo(State state)
+        {
+            if (phase == 1 || phase == 2 || Stickers.Covering) return;
+            if (!Stickers.Begin(() => { next = state; wipe = 0; BeginLoading(); })) SwitchTo(state);
+            else Keys.Locked = true;
         }
 
         private static void BeginLoading()
@@ -220,10 +261,21 @@ namespace FNF
             });
         }
 
+        private static void GiveUp(Exception e)
+        {
+            Platform.I.Log("Song could not be opened: " + e);
+            lock (decoded) decoded.Clear();
+            next = new MainMenuState();
+            BeginLoading();
+        }
+
         public static void Update(float dt)
         {
             dt = Math.Min(dt, 0.1f);
             Music.Update(dt);
+            Stickers.Update(dt);
+            bool slow = phase == 2 && loadTime > 0.5f;
+            loadingAlpha = Math.Max(0, Math.Min(1, loadingAlpha + (slow ? dt : -dt) / 0.35f));
             if (phase == 1)
             {
                 wipe = Math.Min(1, wipe + dt / 0.6f);
@@ -237,12 +289,19 @@ namespace FNF
                 lock (decoded) if (decoded.Count > 0) d = decoded.Dequeue();
                 if (d != null) { Assets.Add(d.Name, d.Pixels, d.W, d.H, d.Shrink); return; }
                 if (!loading.IsCompleted) return;
-                if (loading.IsFaulted) throw new Exception("Loading failed: " + loading.Exception.InnerException, loading.Exception.InnerException);
+                if (loading.IsFaulted)
+                {
+                    if (!(next is PlayState)) throw new Exception("Loading failed: " + loading.Exception.InnerException, loading.Exception.InnerException);
+                    GiveUp(loading.Exception.InnerException);
+                    return;
+                }
                 lock (decoded) if (decoded.Count > 0) return;
                 Current = next; next = null;
-                Current.Create();
+                try { Current.Create(); }
+                catch (Exception e) when (Current is PlayState) { GiveUp(e); return; }
                 GC.Collect();
                 phase = 3; Keys.Locked = false;
+                Stickers.Reveal();
             }
             else
             {
@@ -254,9 +313,19 @@ namespace FNF
         public static void Draw()
         {
             if (Current != null) Current.Draw();
-            if (phase == 2 && loadTime > 0.5f) new Text(20, Height - 44, "LOADING...", 24) { Alpha = 0.7f }.Draw(new Camera());
+            if (loadingAlpha > 0 && phase == 2 && !Stickers.Active) DrawLoading();
             if (phase == 1 || phase == 3) DrawWipe();
+            if (loadingAlpha > 0 && phase == 3 && !Stickers.Active) DrawLoading();
+            Stickers.Draw();
             if (Options.Fps) DrawFps();
+        }
+
+        private static void DrawLoading()
+        {
+            var t = new Text(0, 0, "LOADING...", 48) { Alpha = 0.4f * loadingAlpha };
+            t.X = (Width - t.Width) / 2;
+            t.Y = Height / 2 - 24;
+            t.Draw(new Camera());
         }
 
         private static readonly System.Diagnostics.Stopwatch second = System.Diagnostics.Stopwatch.StartNew();

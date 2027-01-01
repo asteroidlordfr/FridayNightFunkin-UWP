@@ -16,6 +16,8 @@ namespace FNF
         public int X, Y, W, H;
         public int OffX, OffY;
         public int FullW, FullH;
+        public bool Turned;
+        public int Pose;
     }
 
     public class Atlas
@@ -42,12 +44,47 @@ namespace FNF
 
         public static byte[] Decode(string name, out int w, out int h, out int shrink)
         {
+            int mark = name.IndexOf('~');
+            if (mark >= 0)
+            {
+                var plain = Decode(name.Substring(0, mark), out w, out h, out shrink);
+                Adjust(plain, name.Substring(mark + 1).Split(',').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray());
+                return plain;
+            }
             var px = Platform.I.DecodeImage(Images + name + ".png", out w, out h);
             NoteColors.PaintSheet(name, px, w, h);
+            if (name == FreeplayState.Dad) FreeplayState.Slant(px, w, h);
             shrink = 1;
-            if (Options.Textures == 0 || w * h < 512 * 512 || name == "NOTE_assets" || name == "alphabet" || name.StartsWith("gen/") || name.StartsWith("weeb/")) return px;
+            if (Options.Textures == 0 || w * h < 512 * 512 || name == "NOTE_assets" || name == "alphabet" || name.StartsWith("gen/") || name.StartsWith("weeb/") || PixelArt(name)) return px;
             shrink = Options.Textures + 1;
             return Shrunk(px, w, h, shrink);
+        }
+
+        private static float Clamp(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+        private static void Adjust(byte[] px, float[] by)
+        {
+            float turn = by[0] * (float)Math.PI / 180, cos = (float)Math.Cos(turn), sin = (float)Math.Sin(turn) * 0.57735f, third = (1 - cos) * 0.33333f;
+            float keep = 1 + by[1] / 100, contrast = 1 + by[2] / 255, light = by[3] / 255;
+            Parallel.For(0, px.Length / 4096 + 1, row =>
+            {
+                for (int i = row * 4096; i < Math.Min(px.Length, row * 4096 + 4096); i += 4)
+                {
+                    if (px[i + 3] == 0) continue;
+                    float a = px[i + 3], r = Clamp(px[i] / a + light), g = Clamp(px[i + 1] / a + light), b = Clamp(px[i + 2] / a + light);
+                    float sum = (r + g + b) * third, nr = r * cos + (b - g) * sin + sum, ng = g * cos + (r - b) * sin + sum, nb = b * cos + (g - r) * sin + sum;
+                    r = Clamp((nr - 0.5f) * contrast + 0.5f); g = Clamp((ng - 0.5f) * contrast + 0.5f); b = Clamp((nb - 0.5f) * contrast + 0.5f);
+                    float grey = r * 0.3098f + g * 0.6078f + b * 0.0824f;
+                    px[i] = (byte)(Clamp(grey + (r - grey) * keep) * a);
+                    px[i + 1] = (byte)(Clamp(grey + (g - grey) * keep) * a);
+                    px[i + 2] = (byte)(Clamp(grey + (b - grey) * keep) * a);
+                }
+            });
+        }
+
+        private static bool PixelArt(string name)
+        {
+            return name.StartsWith("characters/") && (name.EndsWith("Pixel") || name.EndsWith("PixelsDEAD") || name.EndsWith("senpai") || name.EndsWith("spirit"));
         }
 
         private static byte[] Shrunk(byte[] px, int w, int h, int by)
@@ -80,12 +117,13 @@ namespace FNF
             return t;
         }
 
+        public static void Reset() { frameLists.Clear(); sounds.Clear(); PreloadSounds(); }
         public static bool Has(string name) { return textures.ContainsKey(name); }
 
         public static void KeepOnly(ICollection<string> names)
         {
             var keep = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
-            foreach (var n in textures.Keys.Where(k => !keep.Contains(k) && !k.StartsWith("gen/") && k != "alphabet").ToList())
+            foreach (var n in textures.Keys.Where(k => !keep.Contains(k) && !k.StartsWith("gen/") && k != "alphabet" && !(Stickers.Active && k.StartsWith("transitionSwag/"))).ToList())
             {
                 Platform.I.Free(textures[n].Handle);
                 textures.Remove(n);
@@ -95,7 +133,7 @@ namespace FNF
         public static Atlas Sparrow(string name)
         {
             List<Frame> f;
-            if (!frameLists.TryGetValue(name, out f)) frameLists[name] = f = ParseSparrow(Platform.I.ReadText(Images + name + ".xml"));
+            if (!frameLists.TryGetValue(name, out f)) frameLists[name] = f = ParseSparrow(Platform.I.ReadText(Images + name.Split('~')[0] + ".xml"));
             return new Atlas { Tex = Image(name), Frames = f };
         }
 
@@ -109,11 +147,13 @@ namespace FNF
             {
                 var a = new Dictionary<string, string>();
                 foreach (Match m in Attr.Matches(tag.Groups[1].Value)) a[m.Groups[1].Value] = m.Groups[2].Value;
-                int w = Num(a, "width", 0), h = Num(a, "height", 0);
+                string rotated;
+                bool turned = a.TryGetValue("rotated", out rotated) && rotated == "true";
+                int w = Num(a, turned ? "height" : "width", 0), h = Num(a, turned ? "width" : "height", 0);
                 list.Add(new Frame
                 {
                     Name = a["name"].Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&apos;", "'").Replace("&amp;", "&"),
-                    X = Num(a, "x", 0), Y = Num(a, "y", 0), W = w, H = h,
+                    Turned = turned, X = Num(a, "x", 0), Y = Num(a, "y", 0), W = w, H = h,
                     OffX = -Num(a, "frameX", 0), OffY = -Num(a, "frameY", 0),
                     FullW = Num(a, "frameWidth", w), FullH = Num(a, "frameHeight", h)
                 });
@@ -176,8 +216,8 @@ namespace FNF
 
         private static readonly string[] SoundNames =
         {
-            "cancelMenu", "confirmMenu", "scrollMenu", "intro1", "intro2", "intro3", "introGo", "intro1-pixel", "intro2-pixel",
-            "intro3-pixel", "introGo-pixel", "missnote1", "missnote2", "missnote3", "fnf_loss_sfx", "fnf_loss_sfx-pixel",
+            "cancelMenu", "confirmMenu", "scrollMenu", "gameplay/countdown/funkin/introTHREE", "gameplay/countdown/funkin/introTWO",
+            "gameplay/countdown/funkin/introONE", "gameplay/countdown/funkin/introGO", "missnote1", "missnote2", "missnote3", "fnf_loss_sfx", "fnf_loss_sfx-pixel",
             "thunder_1", "thunder_2", "train_passes", "carPass0", "carPass1", "Lights_Shut_off", "Lights_Turn_On",
             "ANGRY", "ANGRY_TEXT_BOX", "clickText", "pixelText", "Senpai_Dies"
         };

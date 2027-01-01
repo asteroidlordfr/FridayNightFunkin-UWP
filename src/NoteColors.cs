@@ -31,8 +31,8 @@ namespace FNF
             }
             else if (sheet == "weeb/pixelUI/arrows-pixels")
                 for (int i = 0; i < 4; i++) Paint(pixels, width, height, i * 17, 17, 17, height - 17, i);
-            else if (sheet == "weeb/pixelUI/arrowEnds")
-                for (int i = 0; i < 4; i++) Paint(pixels, width, height, i * 7, 0, 7, height, i);
+            else if (sheet == "weeb/pixelUI/arrowEndsNew")
+                for (int i = 0; i < 4; i++) Paint(pixels, width, height, i * 18, 0, 18, height, i);
         }
 
         public static void Paint(byte[] pixels, int width, int height, int x, int y, int w, int h, int dir)

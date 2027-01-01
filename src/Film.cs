@@ -19,9 +19,11 @@ namespace FNF
 
         private Film(IVideo video) { this.video = video; }
 
-        public static Film Open(string name)
+        public static Film Open(string name) { return Named(name + "Cutscene"); }
+
+        public static Film Named(string name)
         {
-            try { return new Film(Platform.I.OpenVideo("assets/videos/" + name + "Cutscene.mp4")); }
+            try { return new Film(Platform.I.OpenVideo("assets/videos/" + name + ".mp4")); }
             catch (Exception) { return null; }
         }
 

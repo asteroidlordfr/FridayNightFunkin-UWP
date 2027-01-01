@@ -22,7 +22,9 @@ namespace FNF
         public Text(float x, float y, string value, float size, string name)
         {
             X = x; Y = y; Value = value; Size = size;
-            if (!fonts.TryGetValue(name, out font))
+            if (name.StartsWith("vcr") && name != "vcr-outline") name = "vcr";
+            if (!fonts.TryGetValue(name, out font) && !name.StartsWith("vcr") && name != "pixel") font = Load(name);
+            if (font == null && !fonts.TryGetValue(name, out font))
             {
                 font = new Font { Tex = Assets.Image("gen/" + name) };
                 foreach (var line in Assets.Lines("assets/images/gen/" + name + ".txt"))
@@ -33,6 +35,37 @@ namespace FNF
                 }
                 fonts[name] = font;
             }
+        }
+
+        public static void Reset()
+        {
+            TrueType.Reset();
+            foreach (var n in fonts.Keys.Where(k => !k.StartsWith("vcr") && k != "pixel").ToList()) fonts.Remove(n);
+        }
+
+        private static Font Load(string name)
+        {
+            Font f = null;
+            try
+            {
+                var t = TrueType.Named(name);
+                if (t != null)
+                {
+                    f = new Font { Size = 64, Line = t.Line, Tex = new Tex { Handle = Platform.I.Upload(t.Pixels, t.Width, t.Height), Width = t.Width, Height = t.Height } };
+                    foreach (var g in t.Glyphs) f.Glyphs[g.Key] = new Glyph { X = g.Value.X, Y = g.Value.Y, W = g.Value.W, H = g.Value.H, OffX = g.Value.OffX, OffY = g.Value.OffY, Advance = g.Value.Advance };
+                }
+            }
+            catch (Exception e) { Platform.I.Log("Font " + name + ": " + e.Message); }
+            if (f == null) new Text(0, 0, "", 1, "vcr").Lend(out f);
+            return fonts[name] = f;
+        }
+
+        private void Lend(out Font f) { f = font; }
+
+        public static string Family(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.StartsWith("VCR")) return "vcr";
+            return name.StartsWith("Pixel Arial") ? "pixel" : name.Substring(name.LastIndexOf('/') + 1);
         }
 
         private float LineWidth(string s)

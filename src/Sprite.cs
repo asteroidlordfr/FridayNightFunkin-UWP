@@ -28,7 +28,8 @@ namespace FNF
         public string Name;
         public Frame[] Frames;
         public float Fps;
-        public bool Loop;
+        public bool Loop, Flip;
+        public Atlas Sheet;
     }
 
     public interface IThing
@@ -44,7 +45,14 @@ namespace FNF
         public float R = 1, G = 1, B = 1;
         public bool FlipX, FlipY, UpsideDown, Visible = true, Smooth = true, Dead;
         public int Id;
+        public float CutAbove = float.NaN;
+        public object Script;
+        public string Grade = "";
+        public bool Darkens;
+        public Tex Skin;
 
+        public bool Glow;
+        private Puppet puppet;
         private Atlas atlas;
         private Frame frame;
         private readonly Dictionary<string, Anim> anims = new Dictionary<string, Anim>();
@@ -65,6 +73,29 @@ namespace FNF
             frame = a.Frames[0];
             Width = frame.FullW; Height = frame.FullH;
             CenterOrigin();
+        }
+
+        public void SetPuppet(Puppet p)
+        {
+            puppet = p;
+            atlas = new Atlas();
+            frame = new Frame();
+        }
+
+        public List<Frame> SheetFrames { get { return atlas.Frames; } }
+        public void ShowFrame(Frame f) { cur = null; frame = f; }
+        public float Bottom { get { return Y - OffsetY + OriginY + (frame.OffY + frame.H - OriginY) * ScaleY; } }
+
+        public void AddPoses(string name, int from, int count, float fps, bool loop)
+        {
+            anims[name] = new Anim { Name = name, Frames = Enumerable.Range(from, count).Select(i => new Frame { Pose = i }).ToArray(), Fps = fps, Loop = loop };
+        }
+
+        public void AddLabel(string name, string label, float fps, bool loop)
+        {
+            int start, count;
+            if (puppet.Find(label, out start, out count)) AddPoses(name, start, count, fps, loop);
+            else Platform.I.Log("No label called " + label);
         }
 
         public int FrameW { get { return frame.FullW; } }
@@ -122,6 +153,23 @@ namespace FNF
             return this;
         }
 
+        public Sprite AddAnims(IEnumerable<AnimData> list, bool packer = false)
+        {
+            var main = atlas;
+            foreach (var a in list)
+            {
+                if (puppet != null) { AddLabel(a.Name, a.Prefix, a.Fps, a.Loop); continue; }
+                if (a.Sheet != null) atlas = Assets.Sparrow(a.Sheet + Grade);
+                if (packer && a.Prefix == null) AddFrames(a.Name, a.Frames, a.Fps, a.Loop);
+                else if (a.Frames != null && a.Frames.Length > 0) AddByIndices(a.Name, a.Prefix, a.Frames, a.Fps, a.Loop);
+                else AddByPrefix(a.Name, a.Prefix, a.Fps, a.Loop);
+                Anim made;
+                if (anims.TryGetValue(a.Name, out made)) { made.Flip = a.FlipX; made.Sheet = atlas; }
+                atlas = main;
+            }
+            return this;
+        }
+
         public Sprite AddFrames(string name, int[] indices, float fps = 30, bool loop = true)
         {
             anims[name] = new Anim { Name = name, Frames = indices.Select(i => atlas.Frames[i]).ToArray(), Fps = fps, Loop = loop };
@@ -141,7 +189,7 @@ namespace FNF
             if (!force && cur == a && (a.Loop || !AnimFinished)) { paused = false; return; }
             cur = a; timer = 0; CurFrame = 0; AnimFinished = false; paused = false;
             SetFrame(Math.Min(startFrame, a.Frames.Length - 1));
-            if (a.Frames.Length == 1 && !a.Loop) AnimFinished = true;
+            if (a.Fps <= 0 || (a.Frames.Length == 1 && !a.Loop)) AnimFinished = true;
         }
 
         public string AnimName { get { return cur == null ? "" : cur.Name; } }
@@ -181,10 +229,44 @@ namespace FNF
 
         public virtual void Draw(Camera cam) { DrawAt(cam, 0, 0, Alpha); }
 
+        private void DrawCut(Camera cam, float dx, float dy, float alpha)
+        {
+            var whole = frame;
+            float edge = CutAbove;
+            int gone = (int)Math.Ceiling((edge - (Bottom - whole.H * ScaleY)) / ScaleY);
+            if (gone >= whole.H) return;
+            if (gone > 0 && !whole.Turned)
+                frame = new Frame { X = whole.X, Y = whole.Y + gone, W = whole.W, H = whole.H - gone, OffX = whole.OffX, OffY = whole.OffY + gone, FullW = whole.FullW, FullH = whole.FullH };
+            CutAbove = float.NaN;
+            DrawAt(cam, dx, dy, alpha);
+            CutAbove = edge;
+            frame = whole;
+        }
+
         public void DrawAt(Camera cam, float dx, float dy, float alpha)
         {
-            if (!Visible || alpha <= 0 || frame == null || frame.W == 0) return;
-            float ox = FlipX ? frame.FullW - frame.OffX - frame.W : frame.OffX;
+            if (!Visible || alpha <= 0 || frame == null) return;
+            if (Darkens)
+            {
+                Darkens = false;
+                Platform.I.Multiply = true;
+                DrawAt(cam, dx, dy, alpha);
+                Platform.I.Multiply = false;
+                Darkens = true;
+                return;
+            }
+            if (!float.IsNaN(CutAbove)) { DrawCut(cam, dx, dy, alpha); return; }
+            if (puppet != null)
+            {
+                float wx = X + dx - cam.ScrollX * ScrollX - OffsetX, wy = Y + dy - cam.ScrollY * ScrollY - OffsetY;
+                puppet.Draw(frame.Pose, (wx - Game.Width / 2f) * cam.Zoom + Game.Width / 2f, (wy - Game.Height / 2f) * cam.Zoom + Game.Height / 2f,
+                            ScaleX * cam.Zoom, ScaleY * cam.Zoom, R, G, B, alpha, Smooth, Skin);
+                return;
+            }
+            if (frame.W == 0) return;
+            var sheet = cur != null && cur.Sheet != null ? cur.Sheet.Tex : atlas.Tex;
+            bool flip = FlipX != (cur != null && cur.Flip);
+            float ox = flip ? frame.FullW - frame.OffX - frame.W : frame.OffX;
             float px = X + dx - cam.ScrollX * ScrollX - OffsetX + OriginX + (ox - OriginX) * ScaleX;
             float py = Y + dy - cam.ScrollY * ScrollY - OffsetY + OriginY + (frame.OffY - OriginY) * ScaleY;
             float turn = Angle * (float)Math.PI / 180;
@@ -199,18 +281,27 @@ namespace FNF
             px = (px - Game.Width / 2f) * z + Game.Width / 2f;
             py = (py - Game.Height / 2f) * z + Game.Height / 2f;
             if (Angle == 0 && (px > Game.Width || py > Game.Height || px + frame.W * ScaleX * z < 0 || py + frame.H * ScaleY * z < 0)) return;
-            int by = atlas.Tex.Shrink;
+            int by = sheet.Shrink;
+            if (frame.Turned)
+            {
+                int u0 = frame.X / by, v0 = frame.Y / by, u1 = (frame.X + frame.H + by - 1) / by, v1 = (frame.Y + frame.W + by - 1) / by;
+                px -= (flip ? v1 * by - frame.Y - frame.W : frame.Y - v0 * by) * ScaleX * z;
+                py += (frame.H + (FlipY ? u1 * by - frame.X - frame.H : frame.X - u0 * by)) * ScaleY * z;
+                Platform.I.Draw(sheet.Handle, px, py, ScaleY * z * by, ScaleX * z * by, u0, v0, u1 - u0, v1 - v0, FlipY, flip,
+                                R * alpha, G * alpha, B * alpha, Glow ? 0 : alpha, Smooth, turn - (float)Math.PI / 2);
+                return;
+            }
             if (by > 1)
             {
                 int x0 = frame.X / by, y0 = frame.Y / by, x1 = (frame.X + frame.W + by - 1) / by, y1 = (frame.Y + frame.H + by - 1) / by;
-                px -= (FlipX ? x1 * by - frame.X - frame.W : frame.X - x0 * by) * ScaleX * z;
+                px -= (flip ? x1 * by - frame.X - frame.W : frame.X - x0 * by) * ScaleX * z;
                 py -= (FlipY ? y1 * by - frame.Y - frame.H : frame.Y - y0 * by) * ScaleY * z;
-                Platform.I.Draw(atlas.Tex.Handle, px, py, ScaleX * z * by, ScaleY * z * by, x0, y0, x1 - x0, y1 - y0, FlipX, FlipY,
-                                R * alpha, G * alpha, B * alpha, alpha, Smooth, turn);
+                Platform.I.Draw(sheet.Handle, px, py, ScaleX * z * by, ScaleY * z * by, x0, y0, x1 - x0, y1 - y0, flip, FlipY,
+                                R * alpha, G * alpha, B * alpha, Glow ? 0 : alpha, Smooth, turn);
                 return;
             }
-            Platform.I.Draw(atlas.Tex.Handle, px, py, ScaleX * z, ScaleY * z, frame.X, frame.Y, frame.W, frame.H, FlipX, FlipY,
-                            R * alpha, G * alpha, B * alpha, alpha, Smooth, turn);
+            Platform.I.Draw(sheet.Handle, px, py, ScaleX * z, ScaleY * z, frame.X, frame.Y, frame.W, frame.H, flip, FlipY,
+                            R * alpha, G * alpha, B * alpha, Glow ? 0 : alpha, Smooth, turn);
         }
     }
 
@@ -243,6 +334,59 @@ namespace FNF
         public static float Linear(float t) { return t; }
         public static float QuadOut(float t) { return -t * (t - 2); }
         public static float QuadInOut(float t) { return t <= .5f ? t * t * 2 : 1 - (--t) * t * 2; }
+        public static float CubeOut(float t) { return 1 + (--t) * t * t; }
+        public static float SineInOut(float t) { return (float)(-Math.Cos(Math.PI * t) / 2 + 0.5); }
+        public static float SineOut(float t) { return (float)Math.Sin(Math.PI / 2 * t); }
+        public static float ExpoOut(float t) { return t >= 1 ? 1 : (float)(1 - Math.Pow(2, -10 * t)); }
+
+        public static Func<float, float> Named(string name)
+        {
+            switch (name)
+            {
+                case "linear": return Linear;
+                case "quadOut": return QuadOut;
+                case "cubeOut": return CubeOut;
+                case "cubeInOut": return CubeInOut;
+                case "sineInOut": case "smoothStepInOut": return SineInOut;
+                case "sineOut": return SineOut;
+                case "expoOut": return ExpoOut;
+                case "elasticInOut": return ElasticInOut;
+                case null: return QuadInOut;
+                default: return Made(name);
+            }
+        }
+
+        private static Func<float, float> Made(string name)
+        {
+            bool inOut = name.EndsWith("InOut"), outOnly = !inOut && name.EndsWith("Out");
+            string kind = name.Substring(0, name.Length - (inOut ? 5 : outOnly ? 3 : name.EndsWith("In") ? 2 : 0));
+            Func<float, float> f;
+            switch (kind)
+            {
+                case "cube": f = t => t * t * t; break;
+                case "quart": f = t => t * t * t * t; break;
+                case "quint": f = t => t * t * t * t * t; break;
+                case "sine": f = t => 1 - (float)Math.Cos(Math.PI / 2 * t); break;
+                case "expo": f = t => t <= 0 ? 0 : (float)Math.Pow(2, 10 * (t - 1)); break;
+                case "circ": f = t => 1 - (float)Math.Sqrt(1 - t * t); break;
+                case "back": f = t => t * t * (2.70158f * t - 1.70158f); break;
+                case "bounce": f = t => 1 - BounceOut(1 - t); break;
+                case "elastic": f = t => (float)-(Math.Pow(2, 10 * (t - 1)) * Math.Sin((t - 1.1f) * 2 * Math.PI / 0.4f)); break;
+                default: f = t => t * t; break;
+            }
+            if (inOut) return t => t < 0.5f ? f(t * 2) / 2 : 1 - f(2 - t * 2) / 2;
+            if (outOnly) return t => 1 - f(1 - t);
+            return f;
+        }
+
+        private static float BounceOut(float t)
+        {
+            if (t < 1 / 2.75f) return 7.5625f * t * t;
+            if (t < 2 / 2.75f) return 7.5625f * (t -= 1.5f / 2.75f) * t + 0.75f;
+            if (t < 2.5f / 2.75f) return 7.5625f * (t -= 2.25f / 2.75f) * t + 0.9375f;
+            return 7.5625f * (t -= 2.625f / 2.75f) * t + 0.984375f;
+        }
+
         public static float CubeInOut(float t) { return t <= .5f ? t * t * t * 4 : 1 + (--t) * t * t * 4; }
         public static float CircOut(float t) { return (float)Math.Sqrt(1 - (t - 1) * (t - 1)); }
         public static float ElasticInOut(float t)

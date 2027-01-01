@@ -39,7 +39,7 @@ namespace FNF
         {
             this.time = time;
             this.goingRight = goingRight;
-            SetAtlas(Assets.Sparrow("week7/tankmanKilled1"));
+            SetAtlas(Assets.Sparrow("tankmanKilled1"));
             AddByPrefix("run", "tankman running", 24);
             AddByPrefix("shot", "John Shot " + Util.Int(1, 2), 24, false);
             Play("run");
@@ -71,57 +71,25 @@ namespace FNF
 
     public partial class PlayState
     {
-        private readonly List<Sprite> foreground = new List<Sprite>();
         private readonly List<NoteSplash> splashes = new List<NoteSplash>();
-        private Sprite rollingTank, watchtower;
+        private Sprite rollingTank;
         private Film film;
         private float tankAngle = Util.Int(-90, 45);
         private readonly float tankSpeed = Util.Float(5, 7);
 
-        private static readonly string[] TankImages =
-        {
-            "tankSky", "tankClouds", "tankMountains", "tankBuildings", "tankRuins", "smokeLeft", "smokeRight", "tankWatchtower",
-            "tankRolling", "tankGround", "tank0", "tank1", "tank2", "tank3", "tank4", "tank5"
-        };
-
-        private bool HasFilm { get { return stage == "tank" && HasCutscenes; } }
-
-        private static Sprite Tank(string image, float x, float y, float scrollX, float scrollY) { return new Sprite(x, y, "week7/" + image).Scroll(scrollX, scrollY); }
-
-        private static Sprite TankAnim(string image, string prefix, float x, float y, float scrollX, float scrollY, bool loop)
-        {
-            var s = Animated(x, y, "week7/" + image).Scroll(scrollX, scrollY).AddByPrefix("idle", prefix, 24, loop);
-            s.Play("idle");
-            return s;
-        }
+        private bool HasFilm { get { return (stage == Tank || song.Key == "darnell") && HasCutscenes && song.Mix == "" && song.Difficulty < 3; } }
 
         private void Tankmanstage()
         {
-            defaultZoom = 0.9f;
-            Put(Tank("tankSky", -400, -400, 0, 0));
-            Put(Tank("tankClouds", Util.Int(-700, -100), Util.Int(-20, 20), 0.1f, 0.1f)).VelX = Util.Float(5, 15);
-            Put(Tank("tankMountains", -300, -20, 0.2f, 0.2f).Resize(1.2f));
-            Put(Tank("tankBuildings", -200, 0, 0.3f, 0.3f).Resize(1.1f));
-            Put(Tank("tankRuins", -200, 0, 0.35f, 0.35f).Resize(1.1f));
-            Put(TankAnim("smokeLeft", "SmokeBlurLeft", -200, -100, 0.4f, 0.4f, true));
-            Put(TankAnim("smokeRight", "SmokeRight", 1100, -100, 0.4f, 0.4f, true));
-            watchtower = Put(TankAnim("tankWatchtower", "watchtower gradient color", 100, 50, 0.5f, 0.5f, false));
-            rollingTank = Put(TankAnim("tankRolling", "BG tank w lighting", 300, 300, 0.5f, 0.5f, true));
-            if (song.Key == "stress")
-            {
-                Put(new Runner(600, 10, true));
-                foreach (var n in Song.PicoNotes())
-                    if (Util.Chance(16)) Put(new Runner(200 + Util.Int(50, 100), n[0], n[1] < 2));
-            }
-            Put(Tank("tankGround", -420, -150, 1, 1).Resize(1.15f));
+            rollingTank = props["tankRolling"];
+            var clouds = props["clouds"];
+            clouds.X = Util.Int(-700, -100);
+            clouds.Y = Util.Int(-20, 20);
+            clouds.VelX = Util.Float(5, 15);
             TankMovement(0);
-
-            foreground.Add(TankAnim("tank0", "fg", -500, 650, 1.7f, 1.5f, false));
-            foreground.Add(TankAnim("tank1", "fg", -300, 750, 2, 0.2f, false));
-            foreground.Add(TankAnim("tank2", "foreground", 450, 940, 1.5f, 1.5f, false));
-            foreground.Add(TankAnim("tank4", "fg", 1300, 900, 1.5f, 1.5f, false));
-            foreground.Add(TankAnim("tank5", "fg", 1620, 700, 1.5f, 1.5f, false));
-            foreground.Add(TankAnim("tank3", "fg", 1300, 1200, 3.5f, 2.5f, false));
+            if (song.Key != "stress") return;
+            foreach (var n in Song.PicoNotes())
+                if (Util.Chance(6)) Layer(30, new Runner(200 + Util.Int(50, 100), n.Time, n.Dir % 4 != 3));
         }
 
         private void TankMovement(float dt)
@@ -133,19 +101,18 @@ namespace FNF
             rollingTank.Y = 1300 + (float)Math.Sin(a) * 1100;
         }
 
-        private void TankBeat()
-        {
-            watchtower.Play("idle");
-            foreach (var s in foreground) s.Play("idle");
-        }
-
         private void TankIntro()
         {
-            if (film == null) { StartCountdown(); return; }
+            if (film == null) { AfterFilm(); return; }
             Cam.Zoom = defaultZoom * 1.2f;
             Cam.TargetX += 100;
             Cam.TargetY += 100;
             film.Start();
+        }
+
+        private void AfterFilm()
+        {
+            if (song.Key == "darnell") CanCutscene(); else StartCountdown();
         }
 
         private void UpdateFilm(float dt)
@@ -153,10 +120,12 @@ namespace FNF
             if (!film.Update(dt)) return;
             film.Dispose();
             film = null;
-            float from = Cam.Zoom;
-            Tween((float)(Conductor.Crochet / 1000 * 5), Ease.QuadInOut, p => Cam.Zoom = from + (defaultZoom - from) * p);
-            Cam.TargetX = dad.MidX + 150;
-            Cam.TargetY = dad.MidY - 100;
+            if (ending) { LeaveSong(); return; }
+            if (song.Key == "darnell") { CanCutscene(); return; }
+            zoom = Cam.Zoom;
+            ZoomTo(defaultZoom, (float)(Conductor.Crochet / 1000 * 5), Ease.QuadInOut);
+            Cam.TargetX = dad.FocusX;
+            Cam.TargetY = dad.FocusY;
             StartCountdown();
         }
     }

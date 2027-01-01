@@ -19,9 +19,8 @@ namespace FNF
         public double Bpm, Speed;
         public bool NeedsVoices;
         public int Difficulty;
-        public Mod Mod;
 
-        public string Audio { get { return "assets/music/" + (Mod == null ? "" : Mod.Folder) + Name; } }
+        public string Audio { get { return "assets/music/" + Name; } }
 
         public string Key { get { return Name.ToLowerInvariant(); } }
 
@@ -30,12 +29,10 @@ namespace FNF
             return song + (difficulty == 0 ? "-easy" : difficulty == 2 ? "-hard" : "");
         }
 
-        public static Song Load(string name, int difficulty, Mod mod = null)
+        public static Song Load(string name, int difficulty)
         {
             string key = name.ToLowerInvariant();
-            var song = Read((mod == null ? key : mod.Folder + key.Replace("-", "")) + "/" + (key == "test" ? key : WithDifficulty(key, difficulty)), difficulty);
-            song.Mod = mod;
-            return song;
+            return Read(key + "/" + (key == "test" ? key : WithDifficulty(key, difficulty)), difficulty);
         }
 
         private static List<double[]> pico;

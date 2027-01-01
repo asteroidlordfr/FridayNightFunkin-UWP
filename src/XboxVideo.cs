@@ -32,8 +32,8 @@ namespace FNF
 
         public XboxVideo(GraphicsDevice graphics, string path)
         {
-            if (!File.Exists(Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, path.Replace('/', '\\'))))
-                throw new FileNotFoundException(path);
+            var file = Unpacker.Open(path);
+            if (file == null) throw new FileNotFoundException(path);
             this.graphics = graphics;
             pixels = new byte[Width * Height * 4];
             device = new D3D.Device(SharpDX.Direct3D.DriverType.Hardware, D3D.DeviceCreationFlags.BgraSupport);
@@ -64,7 +64,7 @@ namespace FNF
             player.VideoFrameAvailable += (s, e) => Copy();
             player.MediaEnded += (s, e) => finished = true;
             player.MediaFailed += (s, e) => finished = true;
-            player.Source = MediaSource.CreateFromUri(new Uri("ms-appx:///" + path));
+            player.Source = MediaSource.CreateFromStream(file.AsRandomAccessStream(), "video/mp4");
         }
 
         private void Copy()

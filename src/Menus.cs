@@ -107,15 +107,14 @@ namespace FNF
 
     public class MainMenuState : State
     {
-        private static readonly string[] Buttons = Mod.All.Count > 0
-            ? new[] { "story mode", "freeplay", "mods", "options", "github" } : new[] { "story mode", "freeplay", "options", "github" };
+        private static readonly string[] Buttons = new[] { "story mode", "freeplay", "options", "github" };
         private static int selected;
         private readonly List<Sprite> items = new List<Sprite>();
         private Sprite magenta;
         private bool chosen;
         private float flicker;
 
-        public override IEnumerable<string> Images { get { return new[] { "menuBG", "menuDesat", "main_menu", "alphabet" }.Concat(Buttons.Contains("mods") ? new[] { "gen/mods" } : new string[0]); } }
+        public override IEnumerable<string> Images { get { return new[] { "menuBG", "menuDesat", "main_menu", "alphabet" }; } }
 
         public override void Create()
         {
@@ -140,7 +139,7 @@ namespace FNF
                 }
                 else
                 {
-                    s.SetAtlas(Assets.Sparrow(Buttons[i] == "mods" ? "gen/mods" : "main_menu"));
+                    s.SetAtlas(Assets.Sparrow("main_menu"));
                     s.AddByPrefix("idle", Buttons[i] + " idle", 24).AddByPrefix("selected", Buttons[i] + " selected", 24);
                 }
                 items.Add(s);
@@ -161,7 +160,6 @@ namespace FNF
             {
                 case "story mode": return new StoryMenuState();
                 case "freeplay": return new FreeplayState();
-                case "mods": return new FreeplayState(null, true);
                 default: return new OptionsState();
             }
         }
@@ -376,12 +374,7 @@ namespace FNF
         private static readonly uint[] Colors = { 0x9271fd, 0x9271fd, 0x223344, 0x941653, 0xfc96d7, 0xa0d1ff, 0xff78bf, 0xf6b604 };
         private readonly List<HealthIcon> icons = new List<HealthIcon>();
         private static readonly string[] Levels = { "EASY", "NORMAL", "HARD" };
-        private static int freeplaySelected = 1, modSelected, difficulty = 1;
-        private readonly Mod mod;
-        private readonly bool picking;
-        private readonly string[] names, who;
-        private readonly uint[] colors;
-        private int selected;
+        private static int selected = 1, difficulty = 1;
         private readonly List<Alphabet> items = new List<Alphabet>();
         private Sprite bg;
         private Text best, level;
@@ -389,24 +382,14 @@ namespace FNF
         private bool leaving;
         private float previewIn = 0;
 
-        public FreeplayState(Mod mod = null, bool picking = false)
-        {
-            this.mod = mod;
-            this.picking = picking;
-            names = picking ? Mod.All.Select(m => m.Name).ToArray() : mod != null ? mod.Songs : Songs;
-            who = picking ? Mod.All.Select(m => m.Icon).ToArray() : mod != null ? mod.Opponents : Opponents;
-            colors = picking ? Mod.All.Select(m => m.Color).ToArray() : mod != null ? names.Select(n => mod.Color).ToArray() : SongWeeks.Select(w => Colors[w]).ToArray();
-            selected = picking ? modSelected : mod != null ? mod.Selected : freeplaySelected;
-        }
-
-        public override IEnumerable<string> Images { get { return new[] { "menuDesat", "alphabet" }.Concat(who.Select(HealthIcon.Image)); } }
+        public override IEnumerable<string> Images { get { return new[] { "menuDesat", "alphabet" }.Concat(Opponents.Select(HealthIcon.Image)); } }
 
         public override void Create()
         {
             bg = new Sprite(0, 0, "menuDesat");
-            if (names.Length > 0) bg.Tint(colors[selected]);
-            foreach (var s in names) items.Add(new Alphabet(0, 70 * items.Count + 30, s) { IsMenuItem = true });
-            foreach (var o in who) icons.Add(new HealthIcon(o, false));
+            bg.Tint(Colors[SongWeeks[selected]]);
+            foreach (var s in Songs) items.Add(new Alphabet(0, 70 * items.Count + 30, s) { IsMenuItem = true });
+            foreach (var o in Opponents) icons.Add(new HealthIcon(o, false));
             best = new Text(Game.Width * 0.7f, 5, "", 32);
             level = new Text(Game.Width * 0.7f, 41, "", 24);
             Move(0);
@@ -415,34 +398,32 @@ namespace FNF
 
         private void Move(int by)
         {
-            if (items.Count == 0) return;
             selected = (selected + by + items.Count) % items.Count;
-            if (picking) modSelected = selected; else if (mod != null) mod.Selected = selected; else freeplaySelected = selected;
             Assets.Play("scrollMenu", 0.4f);
             for (int i = 0; i < items.Count; i++) { items[i].TargetY = i - selected; items[i].Alpha = i == selected ? 1 : 0.6f; }
-            if (!picking) previewIn = 0.15f;
+            previewIn = 0.15f;
         }
 
         public override void Update(float dt)
         {
             base.Update(dt);
-            if (previewIn > 0 && !leaving && (previewIn -= dt) <= 0) Music.Play("assets/music/" + (mod == null ? "" : mod.Folder) + names[selected] + "_Inst.ogg", 0);
+            if (previewIn > 0 && !leaving && (previewIn -= dt) <= 0) Music.Play("assets/music/" + Songs[selected] + "_Inst.ogg", 0);
             if (Music.Active && Music.Volume < 0.7f) Music.Volume += 0.5f * dt;
             foreach (var i in items) i.Update(dt);
-            if (items.Count > 0) UpdateSelected(dt);
+            UpdateSelected(dt);
             if (!leaving) ReadKeys();
         }
 
         private void UpdateSelected(float dt)
         {
-            int score = Highscore.Get(names[selected], difficulty);
+            int score = Highscore.Get(Songs[selected], difficulty);
             shown = Util.Lerp(shown, score, Util.PerFrame(0.4f, dt));
             if (Math.Abs(shown - score) <= 10) shown = score;
             best.Value = "PERSONAL BEST:" + (int)shown;
             best.X = Game.Width - best.Width - 6;
             level.Value = "< " + Levels[difficulty] + " >";
             level.X = (best.X - 6 + Game.Width - level.Width) / 2;
-            uint c = colors[selected];
+            uint c = Colors[SongWeeks[selected]];
             float k = Util.PerFrame(0.045f, dt);
             bg.R = Util.Lerp(bg.R, ((c >> 16) & 255) / 255f, k);
             bg.G = Util.Lerp(bg.G, ((c >> 8) & 255) / 255f, k);
@@ -455,16 +436,15 @@ namespace FNF
             if (Keys.Pressed(Key.Down)) Move(1);
             if (Keys.Pressed(Key.Left)) difficulty = (difficulty + 2) % 3;
             if (Keys.Pressed(Key.Right)) difficulty = (difficulty + 1) % 3;
-            if (Keys.Pressed(Key.Back)) { leaving = true; Assets.Play("cancelMenu"); if (!picking) Music.Menu(0); Game.SwitchTo(mod != null ? (State)new FreeplayState(null, true) : new MainMenuState()); }
-            else if (items.Count > 0 && (Keys.Pressed(Key.Accept) || Keys.Pressed(Key.Start)))
+            if (Keys.Pressed(Key.Back)) { leaving = true; Assets.Play("cancelMenu"); Music.Menu(0); Game.SwitchTo(new MainMenuState()); }
+            else if (Keys.Pressed(Key.Accept) || Keys.Pressed(Key.Start))
             {
                 leaving = true;
                 Util.MenuRumble();
-                if (picking) { Assets.Play("confirmMenu"); Game.SwitchTo(new FreeplayState(Mod.All[selected])); return; }
                 PlayState.StoryMode = false;
-                var song = Song.Load(names[selected], difficulty, mod);
+                var song = Song.Load(Songs[selected], difficulty);
                 Music.Stop();
-                Game.SwitchTo(PlayState.Make(song, false));
+                Game.SwitchTo(new PlayState(song));
             }
         }
 
@@ -479,7 +459,6 @@ namespace FNF
                 icons[i].Draw(Hud);
                 items[i].Draw(Hud);
             }
-            if (picking) return;
             Util.Rect(best.X - 6, 0, Game.Width - best.X + 6, 66, 0, 0.6f);
             level.Draw(Hud); best.Draw(Hud);
         }

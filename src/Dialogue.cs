@@ -152,7 +152,7 @@ namespace FNF
         private const float SenpaiDiesSeconds = 7.33f;
         private readonly bool skipIntro;
 
-        protected bool HasCutscenes { get { return (StoryMode || Options.FreeplayCutscenes || song.Mod != null) && !skipIntro; } }
+        protected bool HasCutscenes { get { return (StoryMode || Options.FreeplayCutscenes) && !skipIntro; } }
         private bool HasDialogue { get { return HasCutscenes && pixel; } }
 
         protected virtual void Intro()

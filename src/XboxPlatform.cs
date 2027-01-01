@@ -22,7 +22,10 @@ namespace FNF
             batch = new SpriteBatch(device);
         }
 
-        public override Stream Open(string path) { return TitleContainer.OpenStream(path); }
+        public override Stream Open(string path)
+        {
+            return Unpacker.Open(path) ?? TitleContainer.OpenStream(path);
+        }
 
         private byte[] ReadAll(string path)
         {

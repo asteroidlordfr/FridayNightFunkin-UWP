@@ -11,6 +11,7 @@ namespace FNF
     public class Game1 : Microsoft.Xna.Framework.Game
     {
         private XboxPlatform platform;
+        private Selection selection;
         private readonly bool[] keys = new bool[(int)Key.Count];
         private State logged;
         private bool hadController, wasAway;
@@ -52,15 +53,30 @@ namespace FNF
             {
                 platform = new XboxPlatform(GraphicsDevice);
                 Platform.I = platform;
-                Game.Start(new TitleState());
-                CrashLog.Write("Game started");
+                selection = new Selection(GraphicsDevice);
             });
+        }
+
+        private static void Play()
+        {
+            Game.Start(new TitleState());
+            CrashLog.Write("Game started");
         }
 
         protected override void Update(GameTime time)
         {
             Guard("Update", () =>
             {
+                if (selection != null)
+                {
+                    selection.Update();
+                    base.Update(time);
+                    if (!selection.Done) return;
+                    selection.Dispose();
+                    selection = null;
+                    Play();
+                    return;
+                }
                 ReadKeys();
                 platform.Update((float)time.ElapsedGameTime.TotalSeconds);
                 Game.Update((float)time.ElapsedGameTime.TotalSeconds);
@@ -73,6 +89,12 @@ namespace FNF
         {
             Guard("Draw", () =>
             {
+                if (selection != null)
+                {
+                    selection.Draw();
+                    base.Draw(time);
+                    return;
+                }
                 platform.BeginFrame();
                 Game.Draw();
                 platform.EndFrame();

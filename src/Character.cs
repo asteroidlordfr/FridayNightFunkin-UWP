@@ -34,7 +34,6 @@ namespace FNF
             { "bf-holding-gf-dead", "bfHoldingGF-DEAD" },
         };
 
-        public static readonly Dictionary<string, Action<Character>> Extra = new Dictionary<string, Action<Character>>();
 
         public readonly string Name;
         public readonly bool IsPlayer;
@@ -47,8 +46,6 @@ namespace FNF
         {
             Name = name;
             IsPlayer = isPlayer;
-            Action<Character> build;
-            if (Extra.TryGetValue(name, out build)) { SetAtlas(Assets.Sparrow(Sheets[name])); build(this); }
             switch (name)
             {
                 case "gf":

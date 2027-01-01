@@ -76,8 +76,7 @@ namespace FNF
 
     public class HealthIcon : Sprite
     {
-        public static readonly Dictionary<string, string> Extra = new Dictionary<string, string>();
-        public static string Image(string who) { return Extra.ContainsKey(who) ? Extra[who] : "icons/icon-" + (who == "bf-pixel" ? who : who.Split('-')[0]); }
+        public static string Image(string who) { return "icons/icon-" + (who == "bf-pixel" ? who : who.Split('-')[0]); }
 
         public HealthIcon(string who, bool isPlayer)
         {
@@ -130,7 +129,6 @@ namespace FNF
             pixel = stage.StartsWith("school");
         }
 
-        public static PlayState Make(Song song, bool skipIntro) { return song.Mod == null ? new PlayState(song, skipIntro) : song.Mod.Play(song, skipIntro); }
 
         public static string StageOf(string key)
         {
@@ -642,7 +640,7 @@ namespace FNF
             Deaths = 0;
             if (usedBot) points = 0;
             Highscore.Save(song.Name, points, song.Difficulty);
-            if (!StoryMode) { Music.Menu(0); Game.SwitchTo(new FreeplayState(song.Mod)); return; }
+            if (!StoryMode) { Music.Menu(0); Game.SwitchTo(new FreeplayState()); return; }
             CampaignScore += points;
             Playlist.RemoveAt(0);
             if (Playlist.Count == 0)
@@ -679,8 +677,8 @@ namespace FNF
                 if (choice == 0) { HoldCutscene(false); pause = null; return; }
                 Platform.I.StopSounds();
                 Music.Stop();
-                if (choice == 1) Game.SwitchTo(Make(song, true));
-                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState(song.Mod)); }
+                if (choice == 1) Game.SwitchTo(new PlayState(song, true));
+                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState()); }
             }, true);
         }
 
@@ -697,9 +695,9 @@ namespace FNF
                 }
                 Music.Stop();
                 if (choice == 0) { paused = false; pause = null; if (songPlaying) audio.Resume(); }
-                else if (choice == 1) Game.SwitchTo(Make(song, true));
-                else if (choice >= 4) Game.SwitchTo(Make(Song.Load(song.Key, choice - 4, song.Mod), true));
-                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState(song.Mod)); }
+                else if (choice == 1) Game.SwitchTo(new PlayState(song, true));
+                else if (choice >= 4) Game.SwitchTo(new PlayState(Song.Load(song.Key, choice - 4), true));
+                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState()); }
             });
         }
 
@@ -712,8 +710,8 @@ namespace FNF
             over = new GameOver(bf.X - Cam.ScrollX, bf.Y - Cam.ScrollY, pixel, DeadName, stage == "tank" ? jeff : 0, Cam.Zoom, retry =>
             {
                 Music.Stop();
-                if (retry) Game.SwitchTo(Make(song, true));
-                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState(song.Mod)); }
+                if (retry) Game.SwitchTo(new PlayState(song, true));
+                else { Deaths = 0; Music.Menu(); Game.SwitchTo(StoryMode ? (State)new StoryMenuState() : new FreeplayState()); }
             });
         }
 

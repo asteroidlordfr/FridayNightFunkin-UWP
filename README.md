@@ -16,8 +16,8 @@ Not affiliated with or endorsed by Friday Night Funkin, The Funkin' Crew or ninj
 
 
 <p>
-  <img src="gitimages/MainMenuv2.png?" alt="Main menu" width="49%">
-  <img src="gitimages/StoryMode.png?" alt="Story mode" width="49%">
+  <img src="gitimages/MainMenuv2.png?v=2" alt="Main menu" width="49%">
+  <img src="gitimages/StoryMode.png?v=2" alt="Story mode" width="49%">
 </p>
 
 ---
@@ -57,24 +57,27 @@ You need:
 - An Xbox with developer mode enabled
 - Windows 10/11
 - Visual Studio, the UWP workload, and v10.0.26100 of the Windows 11 SDK
-- FNF assets which are not included in this project
 
-Steps:
-
-1. Download the assets from [FunkinCrew/funkin.assets, April 2021](https://github.com/FunkinCrew/funkin.assets/tree/6e5f52f1b4dad2588d64b4af8229a6e90de66ea4) as a zip. (Download it from the commit on the hyperlink)
-2. Put `funkin.assets-6e5f52f1b4dad2588d64b4af8229a6e90de66ea4.zip` in your Downloads folder but **do not** rename or unzip it
-3. Run `BUILD.bat`, it unpacks the assets and builds the game for you.
+After having all of the requirements, simply run ``BUILD.BAT`` and it will compile for you!
 
 ## Installation
 
 After you have a compiled version of the project, follow the steps below:
 - Boot your Xbox in Developer Mode and open the Xbox Device Portal IP in your browser that can be found in your Dev Home
-- On the Xbox Device Portal, go to "Home" and under "My games & apps" press the ``Add`` button, select the compiled ``.msix`` on the first page and press next.
-- On the Dependencies page, add the appx files in ``\Dependencies\x64`` in your build, press Deploy and start playing!
+- On the Xbox Device Portal, go to "Home" and under "My games & apps" press the ``Add`` button, select the compiled ``.msix.`` on the first page and press next.
+- On the Dependencies page, add the appx files in ``\Dependencies\x64`` in your build, press Deploy.
+
+## Adding the assets
+
+1. Download the assets from [FunkinCrew/funkin.assets, April 2021](https://github.com/FunkinCrew/funkin.assets/tree/6e5f52f1b4dad2588d64b4af8229a6e90de66ea4) as a zip (from the commit on the hyperlink) and **do not** unzip it
+2. In the Xbox Device Portal, go to "File explorer", open ``LocalAppData > FunkinXbox > LocalState`` and upload the zip there. You can also put it on the root of a USB stick/drive.
+3. Open the game, pick the zip on the Selection screen and start playing! Keep the zip there, the game reads from it. It gets remembered for next time.
+
+Hold B while the game starts to see the Selection screen again.
 
 **Make sure in your Xbox Dev Home you set the game type from "App" to "Game" to ensure that it shows up in your games, and so the game can get more memory to prevent crashes and jittering.**
 
-We don't share a pre-compiled `.msix` because it would contain FNF music and art. The [asset license](https://github.com/FunkinCrew/funkin.assets/blob/main/LICENSE.md) says that content "may not be publicly distributed for free or for profit" by anyone but the copyright owner. In other words, you need to download the assets yourself and build the game using the steps provided in this ``README.md``.
+The `.msix` doesn't contain FNF music or gameplay art. The [asset license](https://github.com/FunkinCrew/funkin.assets/blob/main/LICENSE.md) says that content "may not be publicly distributed for free or for profit" by anyone but the copyright owner. In other words, you need to download the assets yourself using the steps provided in this ``README.md``.
 
 ## Credits
 
